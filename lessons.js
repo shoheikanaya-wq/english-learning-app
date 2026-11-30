@@ -76,7 +76,10 @@ window.ENGLISH_COURSE={categories:[["basic","基礎","10単元・生活英語の
 {id:"d01",cat:"daily",title:"1. 家での会話",items:[
 {en:"I'll be back soon.",ja:"すぐ戻ります。",a:"Are you going out?",b:"Yes. I'll be back soon."},
 {en:"I'm going to make some coffee.",ja:"コーヒーを入れます。",a:"What are you doing?",b:"I'm going to make some coffee."},
-{en:"Do you need anything?",ja:"何か必要なものはありますか？",a:"I'm going to the store.",b:"Okay. Do you need anything?"}]},
+{en:"Do you need anything?",ja:"何か必要なものはありますか？",a:"I'm going to the store.",b:"Okay. Do you need anything?"},
+{en:"Dinner's almost ready.",alt:"Dinner will be ready in a few minutes.",ja:"夕食はもうすぐできます。",a:"What time are we eating?",b:"Dinner's almost ready."},
+{en:"Could you turn down the TV a little?",alt:"Could you lower the volume a bit?",ja:"テレビの音を少し小さくしてもらえますか？",a:"What's the matter?",b:"Could you turn down the TV a little?"},
+{en:"I'll do the dishes tonight.",alt:"I can wash the dishes tonight.",ja:"今夜は私が皿洗いをします。",a:"Who's going to clean up?",b:"I'll do the dishes tonight."}]},
 {id:"d02",cat:"daily",title:"2. 天気と予定",items:[
 {en:"It looks like it's going to rain.",ja:"雨が降りそうです。",a:"How's the weather?",b:"It looks like it's going to rain."},
 {en:"Let's go out after lunch.",ja:"昼食のあと出かけましょう。",a:"When should we go?",b:"Let's go out after lunch."},
