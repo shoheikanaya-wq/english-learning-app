@@ -83,7 +83,10 @@ window.ENGLISH_COURSE={categories:[["basic","基礎","10単元・生活英語の
 {id:"d02",cat:"daily",title:"2. 天気と予定",items:[
 {en:"It looks like it's going to rain.",ja:"雨が降りそうです。",a:"How's the weather?",b:"It looks like it's going to rain."},
 {en:"Let's go out after lunch.",ja:"昼食のあと出かけましょう。",a:"When should we go?",b:"Let's go out after lunch."},
-{en:"I might stay home today.",ja:"今日は家にいるかもしれません。",a:"Are you going out today?",b:"I might stay home today."}]},
+{en:"I might stay home today.",ja:"今日は家にいるかもしれません。",a:"Are you going out today?",b:"I might stay home today."},
+{en:"Do I need an umbrella today?",alt:"Should I bring an umbrella?",ja:"今日は傘が必要ですか？",a:"Are you heading out?",b:"Yes. Do I need an umbrella today?"},
+{en:"It's supposed to clear up this afternoon.",alt:"They say it'll clear up this afternoon.",ja:"午後には晴れるはずです。",a:"Is it going to rain all day?",b:"No. It's supposed to clear up this afternoon."},
+{en:"Are you free this weekend?",alt:"Do you have any plans this weekend?",ja:"今週末は空いていますか？",a:"The weather looks great for Saturday.",b:"It does! Are you free this weekend?"}]},
 {id:"d03",cat:"daily",title:"3. 電話の基本",items:[
 {en:"I'll call you later.",ja:"あとで電話します。",a:"Can you talk now?",b:"I'm busy right now. I'll call you later."},
 {en:"I just sent you a message.",ja:"今メッセージを送りました。",a:"Did you send the address?",b:"Yes. I just sent you a message."},
