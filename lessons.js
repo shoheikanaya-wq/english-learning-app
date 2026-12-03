@@ -133,7 +133,10 @@ window.ENGLISH_COURSE={categories:[["basic","基礎","10単元・生活英語の
 {id:"w04",scene:"handover",cat:"work",title:"4. 作業を引き継ぐ",items:[
 {en:"I've already checked the sensor.",ja:"センサーはすでに確認しました。",a:"Have you checked the sensor?",b:"Yes. I've already checked the sensor."},
 {en:"The problem hasn't been fixed yet.",ja:"問題はまだ直っていません。",a:"Is the machine ready?",b:"No. The problem hasn't been fixed yet."},
-{en:"Please keep an eye on the pressure.",ja:"圧力を注意して見ておいてください。",a:"What should I watch?",b:"Please keep an eye on the pressure."}]},
+{en:"Please keep an eye on the pressure.",ja:"圧力を注意して見ておいてください。",a:"What should I watch?",b:"Please keep an eye on the pressure."},
+{en:"I'm handing this over to you.",alt:"I'll pass this over to you.",ja:"これを引き継ぎます。",a:"Are you leaving for the day?",b:"Yes. I'm handing this over to you."},
+{en:"Here's what happened during my shift.",alt:"Let me update you on my shift.",ja:"私の勤務中に起きたことを説明します。",a:"Anything I should know?",b:"Yes. Here's what happened during my shift."},
+{en:"Call me if anything comes up.",alt:"Let me know if you have any questions.",ja:"何かあれば電話してください。",a:"Okay, I'll take it from here.",b:"Thanks. Call me if anything comes up."}]},
 
 {id:"a01",cat:"advanced",title:"1. 理由を説明する",items:[
 {en:"The main reason is that we need more information.",ja:"主な理由は、さらに情報が必要だからです。",a:"Why can't we decide yet?",b:"The main reason is that we need more information."},
