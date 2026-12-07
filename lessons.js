@@ -121,7 +121,10 @@ window.ENGLISH_COURSE={categories:[["basic","基礎","10単元・生活英語の
 {id:"w01",scene:"report",cat:"work",title:"1. 確認と報告",items:[
 {en:"Let me check it first.",ja:"まず確認させてください。",a:"Can you fix it now?",b:"Let me check it first."},
 {en:"The pressure is lower than usual.",ja:"圧力が通常より低いです。",a:"What did you notice?",b:"The pressure is lower than usual."},
-{en:"I'll let you know when I find the cause.",ja:"原因が分かったら知らせます。",a:"Do you know what's wrong?",b:"Not yet. I'll let you know when I find the cause."}]},
+{en:"I'll let you know when I find the cause.",ja:"原因が分かったら知らせます。",a:"Do you know what's wrong?",b:"Not yet. I'll let you know when I find the cause."},
+{en:"I've finished the check. Everything looks fine.",alt:"The check is done. I didn't find any problems.",ja:"点検が終わりました。問題ありません。",a:"How did the check go?",b:"I've finished the check. Everything looks fine."},
+{en:"I'll send you the report by the end of the day.",alt:"You'll have the report by the end of today.",ja:"今日中に報告書を送ります。",a:"When can I get the report?",b:"I'll send you the report by the end of the day."},
+{en:"There's a small oil leak near the pump.",alt:"I found a little oil leaking near the pump.",ja:"ポンプの近くで少し油が漏れています。",a:"Did you find anything unusual?",b:"Yes. There's a small oil leak near the pump."}]},
 {id:"w02",scene:"safety",cat:"work",title:"2. 安全確認",items:[
 {en:"Please turn off the power first.",ja:"まず電源を切ってください。",a:"Can I open this panel?",b:"Please turn off the power first."},
 {en:"Make sure the machine has stopped completely.",ja:"機械が完全に停止したことを確認してください。",a:"Can I start working now?",b:"Make sure the machine has stopped completely."},
