@@ -128,7 +128,10 @@ window.ENGLISH_COURSE={categories:[["basic","基礎","10単元・生活英語の
 {id:"w02",scene:"safety",cat:"work",title:"2. 安全確認",items:[
 {en:"Please turn off the power first.",ja:"まず電源を切ってください。",a:"Can I open this panel?",b:"Please turn off the power first."},
 {en:"Make sure the machine has stopped completely.",ja:"機械が完全に停止したことを確認してください。",a:"Can I start working now?",b:"Make sure the machine has stopped completely."},
-{en:"We need to check the area before restarting.",ja:"再起動する前に周囲を確認する必要があります。",a:"Can we restart it now?",b:"We need to check the area before restarting."}]},
+{en:"We need to check the area before restarting.",ja:"再起動する前に周囲を確認する必要があります。",a:"Can we restart it now?",b:"We need to check the area before restarting."},
+{en:"Yes. I'll put my safety glasses on.",alt:"Sure. Let me grab my safety glasses.",ja:"はい。保護メガネをかけます。",a:"You need eye protection in this area.",b:"Yes. I'll put my safety glasses on."},
+{en:"Okay. I'll lock it out before I start.",alt:"Got it. I'll lock out the power first.",ja:"分かりました。始める前にロックアウトします。",a:"Don't forget to lock out the machine.",b:"Okay. I'll lock it out before I start."},
+{en:"No, I'll wait until everyone is clear.",alt:"Not yet. I'll wait for everyone to step back.",ja:"いいえ、全員が離れるまで待ちます。",a:"Is it safe to turn it on?",b:"No, I'll wait until everyone is clear."}]},
 {id:"w03",scene:"abnormality",cat:"work",title:"3. 異常を伝える",items:[
 {en:"There's an unusual noise coming from the motor.",ja:"モーターから異音がしています。",a:"What did you notice?",b:"There's an unusual noise coming from the motor."},
 {en:"The temperature is higher than normal.",ja:"温度が通常より高いです。",a:"Is the temperature okay?",b:"No. The temperature is higher than normal."},
