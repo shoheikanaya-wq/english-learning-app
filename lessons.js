@@ -135,7 +135,10 @@ window.ENGLISH_COURSE={categories:[["basic","基礎","10単元・生活英語の
 {id:"w03",scene:"abnormality",cat:"work",title:"3. 異常を伝える",items:[
 {en:"There's an unusual noise coming from the motor.",ja:"モーターから異音がしています。",a:"What did you notice?",b:"There's an unusual noise coming from the motor."},
 {en:"The temperature is higher than normal.",ja:"温度が通常より高いです。",a:"Is the temperature okay?",b:"No. The temperature is higher than normal."},
-{en:"There's a small leak near the valve.",ja:"バルブ付近に少量の漏れがあります。",a:"Did you find anything?",b:"Yes. There's a small leak near the valve."}]},
+{en:"There's a small leak near the valve.",ja:"バルブ付近に少量の漏れがあります。",a:"Did you find anything?",b:"Yes. There's a small leak near the valve."},
+{en:"The pressure gauge reads zero.",ja:"圧力計がゼロを指しています。",a:"What does the gauge say?",b:"It reads zero. Something might be wrong."},
+{en:"I smell something burning near the panel.",ja:"制御盤の近くで焦げたにおいがします。",a:"Is something wrong over there?",b:"Yes. I smell something burning near the panel."},
+{en:"The machine stopped on its own.",ja:"機械が勝手に止まりました。",a:"What happened to the machine?",b:"It stopped on its own. I haven't touched it."}]},
 {id:"w04",scene:"handover",cat:"work",title:"4. 作業を引き継ぐ",items:[
 {en:"I've already checked the sensor.",ja:"センサーはすでに確認しました。",a:"Have you checked the sensor?",b:"Yes. I've already checked the sensor."},
 {en:"The problem hasn't been fixed yet.",ja:"問題はまだ直っていません。",a:"Is the machine ready?",b:"No. The problem hasn't been fixed yet."},
