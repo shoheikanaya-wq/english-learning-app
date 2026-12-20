@@ -66,3 +66,34 @@ button:focus-visible,[role="button"]:focus-visible,.pressable:focus-visible{
 }
 button:disabled{opacity:.55;cursor:not-allowed;transform:none}
 @media(prefers-reduced-motion:reduce){button,[role="button"],.pressable{transition:none}}
+/* 2026-12-20 大きく見やすく(全体)+場面ロールプレイ */
+:root{font-size:19px}@media(max-width:800px){:root{font-size:18px}}
+.hero button{min-height:72px;font-size:1.35rem}
+.rpOpen{display:block;width:100%;min-height:96px;margin:0 0 16px;background:#e2572b;color:#fff;font-size:1.45rem;text-align:left;padding:18px 22px;border-radius:20px}
+.rpOpen span{display:block;font-size:.95rem;font-weight:600;opacity:.95;margin-top:6px}
+.rp{max-width:720px;margin:auto}
+.rpBack{background:#e8f2fa;color:#123f6d;font-size:1.1rem}
+.rpTitle{font-size:1.9rem;margin:16px 0 6px}.rpLead{font-size:1.2rem;line-height:1.6;margin:0 0 16px}
+.rpList{display:grid;gap:12px}
+.rpScene{display:flex;align-items:center;gap:16px;min-height:88px;background:#fff;border:3px solid #d6e0e9;font-size:1.35rem;text-align:left;padding:14px 18px}
+.rpIco{font-size:2.2rem}.rpDone{margin-left:auto;font-size:1rem;color:#1d7a3e;white-space:nowrap}
+.rpStep{font-size:1.15rem;font-weight:800;color:#536474;margin:16px 0 10px}
+.rpBubble{background:#fff;border:3px solid #123f6d;border-radius:22px;padding:20px;margin-bottom:12px}
+.rpBubble small{font-size:1rem;color:#536474;font-weight:700}
+.rpEn{font-size:clamp(1.9rem,6vw,2.6rem);font-weight:850;line-height:1.25;margin:8px 0}
+.rpJa{font-size:1.2rem;color:#465767}
+.rpBtn{display:block;width:100%;min-height:72px;font-size:1.35rem;margin:10px 0;border-radius:18px}
+.rpMic{background:#e2572b;color:#fff;min-height:96px;font-size:1.6rem}
+.rpMic:disabled{opacity:.85}
+.rpRow{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}.rpRow .rpBtn{margin:0}
+.rpHint{background:#fff7e0;border-radius:16px;padding:16px;font-size:1.15rem;margin:12px 0}
+.rpHint b{display:block;font-size:1.45rem;margin-top:6px}
+.rpOut{min-height:8px}
+.rpGood,.rpWarn,.rpModelBox{border-radius:16px;padding:16px;font-size:1.2rem;margin:10px 0;line-height:1.6}
+.rpGood{background:#e6f7ec}.rpWarn{background:#fff2d5}.rpModelBox{background:#e8f2fa}
+.rpModelBox b{display:block;font-size:1.8rem;margin-top:4px}
+.rpBig{font-size:1.8rem;font-weight:850;margin-bottom:6px}
+.rpFinish{background:#fff;border-radius:22px;padding:24px;text-align:center;margin:16px 0;font-size:1.25rem}
+.rpScore b{font-size:2.2rem}
+.rpGem{background:#1a73e8;color:#fff}
+.rpCopy{width:100%;min-height:150px;font-size:1rem;margin-top:8px;padding:10px;border-radius:10px}
