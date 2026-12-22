@@ -63,7 +63,10 @@ window.ENGLISH_COURSE={categories:[["basic","基礎","10単元・生活英語の
 {id:"i01",cat:"intermediate",title:"1. 状況を説明する",items:[
 {en:"The machine stopped suddenly.",ja:"機械が突然停止しました。",a:"What happened?",b:"The machine stopped suddenly."},
 {en:"I was working when the alarm went off.",ja:"作業中にアラームが鳴りました。",a:"When did the alarm go off?",b:"I was working when the alarm went off."},
-{en:"It was working normally this morning.",ja:"今朝は正常に動いていました。",a:"Was there a problem this morning?",b:"No. It was working normally this morning."}]},
+{en:"It was working normally this morning.",ja:"今朝は正常に動いていました。",a:"Was there a problem this morning?",b:"No. It was working normally this morning."},
+{en:"It started making a strange noise a few minutes ago.",alt:"It began making a weird sound a few minutes ago.",ja:"数分前から変な音がし始めました。",a:"What seems to be wrong with it?",b:"It started making a strange noise a few minutes ago."},
+{en:"Nothing has changed since yesterday.",alt:"It is the same as yesterday.",ja:"昨日から何も変わっていません。",a:"Has anything changed since yesterday?",b:"Nothing has changed since yesterday."},
+{en:"I turned it off as soon as I noticed.",alt:"I shut it down right away when I noticed.",ja:"気づいてすぐに電源を切りました。",a:"What did you do next?",b:"I turned it off as soon as I noticed."}]},
 {id:"i02",cat:"intermediate",title:"2. 原因を推測する",items:[
 {en:"I think the sensor may be causing the problem.",ja:"センサーが問題の原因かもしれないと思います。",a:"What do you think is wrong?",b:"I think the sensor may be causing the problem."},
 {en:"It could be a loose connection.",ja:"接続の緩みかもしれません。",a:"What could be causing it?",b:"It could be a loose connection."},
