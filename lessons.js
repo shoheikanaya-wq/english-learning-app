@@ -70,7 +70,10 @@ window.ENGLISH_COURSE={categories:[["basic","基礎","10単元・生活英語の
 {id:"i02",cat:"intermediate",title:"2. 原因を推測する",items:[
 {en:"I think the sensor may be causing the problem.",ja:"センサーが問題の原因かもしれないと思います。",a:"What do you think is wrong?",b:"I think the sensor may be causing the problem."},
 {en:"It could be a loose connection.",ja:"接続の緩みかもしれません。",a:"What could be causing it?",b:"It could be a loose connection."},
-{en:"I'm not sure yet, so I'll check it first.",ja:"まだ分からないので、まず確認します。",a:"Do you know the cause?",b:"I'm not sure yet, so I'll check it first."}]},
+{en:"I'm not sure yet, so I'll check it first.",ja:"まだ分からないので、まず確認します。",a:"Do you know the cause?",b:"I'm not sure yet, so I'll check it first."},
+{en:"It might be because I forgot to charge it.",alt:"Maybe I just forgot to charge it.",ja:"充電するのを忘れたからかもしれません。",a:"Why won't your phone turn on?",b:"It might be because I forgot to charge it."},
+{en:"My guess is that the battery is dead.",alt:"I'd say the battery is probably dead.",ja:"たぶんバッテリーが切れているんだと思います。",a:"Any idea why the flashlight isn't working?",b:"My guess is that the battery is dead."},
+{en:"It looks like the train was delayed.",alt:"The train seems to have been late.",ja:"電車が遅れたようです。",a:"Why do you think he's late?",b:"It looks like the train was delayed."}]},
 {id:"i03",cat:"intermediate",title:"3. 順序立てて話す",items:[
 {en:"First, I'll check the power supply.",ja:"まず電源を確認します。",a:"What will you check first?",b:"First, I'll check the power supply."},
 {en:"Then, I'll check the sensor.",ja:"次にセンサーを確認します。",a:"What will you do next?",b:"Then, I'll check the sensor."},
