@@ -77,7 +77,10 @@ window.ENGLISH_COURSE={categories:[["basic","基礎","10単元・生活英語の
 {id:"i03",cat:"intermediate",title:"3. 順序立てて話す",items:[
 {en:"First, I'll check the power supply.",ja:"まず電源を確認します。",a:"What will you check first?",b:"First, I'll check the power supply."},
 {en:"Then, I'll check the sensor.",ja:"次にセンサーを確認します。",a:"What will you do next?",b:"Then, I'll check the sensor."},
-{en:"After that, I'll test the machine again.",ja:"そのあと、もう一度機械をテストします。",a:"And after that?",b:"After that, I'll test the machine again."}]},
+{en:"After that, I'll test the machine again.",ja:"そのあと、もう一度機械をテストします。",a:"And after that?",b:"After that, I'll test the machine again."},
+{en:"First, I'll get some groceries, and then I'll go home.",alt:"I'll stop by the store first, then head home.",ja:"まず食料品を買って、それから家に帰ります。",a:"What are you doing after work?",b:"First, I'll get some groceries, and then I'll go home."},
+{en:"Once I finish this, I'll call you.",alt:"I'll call you as soon as I'm done with this.",ja:"これが終わったら、電話します。",a:"When can we talk?",b:"Once I finish this, I'll call you."},
+{en:"Finally, I'll send you the file.",alt:"Last, I'll email you the file.",ja:"最後に、ファイルを送ります。",a:"So what's the last step?",b:"Finally, I'll send you the file."}]},
 
 {id:"d01",cat:"daily",title:"1. 家での会話",items:[
 {en:"I'll be back soon.",ja:"すぐ戻ります。",a:"Are you going out?",b:"Yes. I'll be back soon."},
