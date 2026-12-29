@@ -6,7 +6,7 @@
 const Mio=(()=>{
 const $=i=>document.getElementById(i),rnd=a=>a[Math.floor(Math.random()*a.length)];
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const BUILD='550',ver=u=>u+'?b='+BUILD; // 版を変えたら番号も変える(古い読みこみを使わせない)
+const BUILD='560',ver=u=>u+'?b='+BUILD; // 版を変えたら番号も変える(古い読みこみを使わせない)
 const get=u=>fetch(ver(u)).then(r=>{if(!r.ok)throw 0;return r.json()});
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const wait=ms=>new Promise(z=>setTimeout(z,ms));
