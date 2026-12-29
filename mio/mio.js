@@ -1,16 +1,15 @@
 /* 澪の体と声。
    ・静か / うなずく / 首をかしげる は動画(film/)
-   ・話す時は、動画から取り出したコマ(fr/)を、せりふごとの順番(path)で出す。声の時計に合わせるので、口と声がずれない
-   ・コマを読めない時や、動きを減らす設定の時は、写真の切りかえ(faces, mouth)で動く */
+   ・話す時は、話す動画(film/talk)を、ほぼ元の速さのまま流す。せりふごとに「どこから流すか」(segs)が決まっている
+     声の方を、動画の口の動きに合わせて作ってある。動画が動き出したのを見てから声を出すので、口と声がずれない
+   ・動画を読めない時や、動きを減らす設定の時は、写真の切りかえ(faces, mouth)で動く */
 const Mio=(()=>{
 const $=i=>document.getElementById(i),rnd=a=>a[Math.floor(Math.random()*a.length)];
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const BUILD='540',ver=u=>u+'?b='+BUILD; // 版を変えたら番号も変える(古い読みこみを使わせない)
+const BUILD='550',ver=u=>u+'?b='+BUILD; // 版を変えたら番号も変える(古い読みこみを使わせない)
 const get=u=>fetch(ver(u)).then(r=>{if(!r.ok)throw 0;return r.json()});
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const wait=ms=>new Promise(z=>setTimeout(z,ms));
-const near=(a,b)=>b-a<=5&&b-a>=-3&&!Frames.cut.some(c=>(a<c)!==(b<c)); // 同じ動画の、となり合うコマか
-const PRE=6/24;                     // せりふのコマは24枚/秒。はじめの6枚は口を閉じている
 const S={jp:false,lines:{},failed:false,hearing:false,packOf:null}; // 画面側から入れる: 聞き取り中か、声のファイルの場所
 let talking=false,run=0;
 
@@ -39,32 +38,27 @@ function track(b,v,ms){const d=b.getChannelData(0),q=b.sampleRate/100,n=Math.cei
  for(let t=0;t<n;t++){const l=Math.min(1,E2[Math.min(n-1,t+2)]/top);Q[t]=Q[t]*(.42+.62*Math.sqrt(l))*(1-Math.min(1,Z[t]*1.25))*(t>n-14?Math.max(0,(n-1-t)/13):1);H[t]=Math.min(1,H[t]/top)}
  return {o:smooth(Q,2),r:T,h:H}}
 
-/* ---- 話すコマ ---- */
-/* コマの番号は、元の動画の半コマきざみ(0〜478)。pose は、コマごとの頭の位置(横%・縦%・傾きの100倍) */
-const Frames={ok:false,cut:[],part:0,src:[],pose:null,w:768,h:1024,bmp:new Map(),use:0,
- async load(note){const m=await get('fr/index.json');Frames.cut=m.cut;Frames.w=m.w;Frames.h=m.h;let n=0,q=[...Array(m.packs).keys()];
-  const one=async()=>{while(q.length){const i=q.shift();for(let t=0;;t++)try{const o=await get('fr/'+i+'.json');for(const k in o)Frames.src[+k]=new Blob([bytes(o[k])],{type:'image/webp'});break}catch(e){if(t>1)throw e;await wait(800)}Frames.part=++n/m.packs;note?.(Frames.part)}};
-  await Promise.all([one(),one(),one()]);Frames.ok=true},
- /* 絵を持っていない番号は、いちばん近い絵で代用する */
- pick(i){if(Frames.src[i])return i;for(let d=1;d<6;d++){if(Frames.src[i-d])return i-d;if(Frames.src[i+d])return i+d}return i},
- want(i){i=Frames.pick(i);let b=Frames.bmp.get(i);if(!Frames.src[i])return {p:Promise.resolve(),im:null};if(!b){b={use:0,im:null};Frames.bmp.set(i,b);b.p=createImageBitmap(Frames.src[i],{resizeWidth:Film.lite?480:600,resizeHeight:Film.lite?640:800}).then(im=>{b.im=im;if(b.dead)im.close()}).catch(()=>{Frames.bmp.delete(i)})}b.use=++Frames.use;return b},
- /* 使い終わった絵は手ばなす(スマホのメモリーを守る) */
- trim(max=130){const m=Frames.bmp;if(m.size<=max)return;for(const [i,b] of [...m].sort((a,b)=>a[1].use-b[1].use).slice(0,m.size-max)){b.dead=true;b.im?.close();m.delete(i)}}};
+/* ---- 話す動画 ---- */
+/* 1本10秒(240枚)の動画を3本つないだもの。pose は、半コマごとの頭の位置(横%・縦%・傾きの100倍) */
+const Frames={ok:false,part:0,pose:null,FPS:24,one:240,
+ at:t=>{const f=Math.max(0,Math.min(Frames.one*3-1,t*24)),k=Math.floor(f/Frames.one);return Math.min(k*479+478,k*479+Math.round((f-k*Frames.one)*2))}};
 
 /* ---- 動画の澪 ---- */
-const Film={ok:false,on:false,mute:false,el:{},cur:null,shown:null,at:0,more:0,since:0,job:null,drawn:0,missed:0,
- async load(){if(still)return;Frames.pose=await get('fr/pose.json');for(const k of ['nod1','nod2','tilt']){const P=Frames.pose[k],z=P[0];Film.far[k]=P.map(q=>Math.hypot((q[0]-z[0])*.061,(q[1]-z[1])*.082,(q[2]-z[2])*.03))}const x=document.createElement('video').canPlayType('video/webm; codecs="vp9"')?'webm':'mp4',box=$('film');
-  for(const k of ['rest','nod1','nod2','tilt']){const q=await fetch(ver('film/'+k+'.'+x));if(!q.ok)throw 0;const v=document.createElement('video');v.muted=v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.loop=k==='rest';v.src=URL.createObjectURL(await q.blob());
-   v.onerror=()=>{Film.ok=false};v.onended=()=>{if(Film.cur===k)Film.roll(k==='nod1'&&Film.more-->0?'nod2':'rest')};box.append(v);Film.el[k]=v}
-  for(const k of ['A','B']){const c=document.createElement('canvas');c.width=600;c.height=800;box.append(c);Film.el[k]=c;c.g=c.getContext('2d',{alpha:false})}
-  Film.ok=true},
+const Film={ok:false,on:false,mute:false,el:{},cur:null,shown:null,at:0,more:0,since:0,job:null,log:[],
+ async load(note){if(still)return;const c=document.createElement('video'),h264=c.canPlayType('video/mp4; codecs="avc1.640028"'),x=h264?'mp4':'webm',box=$('film');
+  const file=async(k,far)=>{const q=await fetch(ver('film/'+k+'.'+x));if(!q.ok)throw 0;if(!far||!q.body)return q.blob();const R=q.body.getReader(),all=+q.headers.get('content-length')||11e6,o=[];let n=0;for(;;){const {done,value}=await R.read();if(done)break;o.push(value);n+=value.length;Frames.part=Math.min(.99,n/all);note?.(Frames.part)}return new Blob(o,{type:'video/'+x})};
+  const make=(k,url)=>{const v=document.createElement('video');v.muted=v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=url;v.onerror=()=>{Film.ok=false};box.append(v);return Film.el[k]=v};
+  Frames.pose=await get('fr/pose.json');for(const k of ['nod1','nod2','tilt']){const P=Frames.pose[k],z=P[0];Film.far[k]=P.map(q=>Math.hypot((q[0]-z[0])*.061,(q[1]-z[1])*.082,(q[2]-z[2])*.03))}
+  for(const k of ['rest','nod1','nod2','tilt']){const v=make(k,URL.createObjectURL(await file(k)));v.loop=k==='rest';v.onended=()=>{if(Film.cur===k)Film.roll(k==='nod1'&&Film.more-->0?'nod2':'rest')}}
+  Film.ok=true;let u;for(let t=0;;t++)try{u=URL.createObjectURL(await file('talk',true));break}catch(e){if(t>1)throw e;await wait(800)}
+  for(const k of ['A','B'])make(k,u);await Promise.all(['A','B'].map(k=>new Promise(z=>{const v=Film.el[k];if(v.readyState>1)return z();v.onloadeddata=()=>z();setTimeout(z,6000);v.load()})));Frames.ok=true;note?.(1)},
  /* いま見えている絵の頭の位置 */
- head(k){const e=Film.el[k],P=Frames.pose;if(!e||!P)return null;const p=/^[AB]$/.test(k)?P.talk[e.node|0]:P[k]?.[Math.min(P[k].length-1,Math.round(e.currentTime*10))];return p?p.map((x,i)=>x/100+(e.off?.[i]||0)+(/^[AB]$/.test(k)&&e.off2?.[i]||0)):null},
+ head(k){const e=Film.el[k],P=Frames.pose;if(!e||!P)return null;const p=/^[AB]$/.test(k)?P.talk[Frames.at(e.currentTime)]:P[k]?.[Math.min(P[k].length-1,Math.round(e.currentTime*10))];return p?p.map((x,i)=>x/100+(e.off?.[i]||0)):null},
  /* つなぎ目: 新しい絵の頭を、前の絵の頭の位置に合わせてから、ゆっくり本来の位置へもどす */
  shift(t){for(const k of [Film.shown,Film.prev]){const e=Film.el[k],a=e?.from;if(!a)continue;const d=1-ease((t-a.t)/1200);e.off=d>0?a.d.map(x=>x*d):null;e.style.transform=d>0?`translate(${e.off[0].toFixed(3)}%,${e.off[1].toFixed(3)}%) rotate(${e.off[2].toFixed(3)}deg)`:'';if(d<=0)e.from=null}},
  swap(k,quick){const n=Film.el[k],o=Film.el[Film.shown];if(n===o)return;const was=Film.head(Film.shown);n.from=n.off=null;n.style.transform='';const is=Film.head(k);
-  if(was&&is){n.style.transformOrigin=is[0]+'% '+is[1]+'%';n.from={t:performance.now(),d:was.map((x,i)=>x-is[i])}}Film.prev=Film.shown;Film.shown=k;if(n.from)Film.shift(n.from.t);$('film').classList.toggle('quick',!!quick);for(const z of $('film').children){z.classList.toggle('old',z===o);z.classList.toggle('now',z===n)}
-  clearTimeout(Film.t);Film.t=setTimeout(()=>{for(const z of $('film').children)if(z!==n){z.classList.remove('old');z.pause?.()}},520)},
+  if(was&&is){n.style.transformOrigin=is[0]+'% '+is[1]+'%';n.from={t:performance.now(),d:was.map((x,i)=>x-is[i])}}Film.prev=Film.shown;Film.shown=k;Film.swapAt=performance.now()+(quick?quick==='cut'?190:290:480);if(n.from)Film.shift(n.from.t);$('film').classList.toggle('quick',!!quick);$('film').classList.toggle('cut',quick==='cut');for(const z of $('film').children){z.classList.toggle('old',z===o);z.classList.toggle('now',z===n)}
+  clearTimeout(Film.t);Film.t=setTimeout(()=>{for(const z of $('film').children)if(z!==n){z.classList.remove('old');if(z!==Film.job?.next)z.pause?.()}},520)},
  roll(k){const v=Film.el[k];if(!v||Film.cur===k)return;Film.cur=k;v.currentTime=0;v.playbackRate=k[0]==='n'?1.35:1;
   v.play().then(()=>{const f=()=>{if(Film.cur===k)Film.swap(k)};v.requestVideoFrameCallback?v.requestVideoFrameCallback(f):requestAnimationFrame(f)},e=>{if(e.name==='NotAllowedError')Film.ok=false})},
  nod(n=1){const t=performance.now();if(Film.cur!=='rest'||t-Film.at<3600)return;Film.at=t;Film.more=n>1?1:0;Film.roll(Math.random()<.5||n>1?'nod1':'nod2')},
@@ -72,25 +66,24 @@ const Film={ok:false,on:false,mute:false,el:{},cur:null,shown:null,at:0,more:0,s
  far:{},
  async settle(){const k=Film.cur,v=Film.el[k],F=Film.far[k];if(!Film.on||!F||Film.shown!==k)return;const at=()=>Math.min(F.length-1,Math.round(v.currentTime*10)),top=F.indexOf(Math.max(...F));let i=at();if(F[i]<=20)return;
   if(i<top){const P=Frames.pose[k],q=P[i],gap=x=>Math.hypot((P[x][0]-q[0])*.039,(P[x][1]-q[1])*.052);let j=top;for(let x=top;x<F.length;x++)if(gap(x)<gap(j))j=x;if(gap(j)<1.2)v.currentTime=j/10}v.playbackRate=k==='tilt'?2:1.6;for(let n=0;n<24&&Film.cur===k&&F[at()]>20;n++)await wait(40)},
- /* はじめの数枚を用意できたら true */
- async ready(path){if(!Film.ok||!Film.on||!Frames.ok||!path)return false;const N=new Set;for(let i=0;i<path.length-1;i++){const a=path[i],b=path[i+1];if(near(a,b))for(let k=Math.min(a,b);k<=Math.max(a,b);k++)N.add(k);else for(let k=0;k<6;k++){N.add(Frames.pick(a+k));if(k<3)N.add(Frames.pick(b-k))}}const B=[...new Set([...N].map(Frames.pick))].slice(0,110).map(i=>Frames.want(i));
-  Frames.trim();await Promise.race([Promise.all(B.map(b=>b.p)),wait(2500)]);return !!B[0].im},
- /* 画面の更新が遅い端末では、絵を小さくして軽くする */
- lite:(navigator.deviceMemory||8)<=3,gap:16,slim(dt){if(Film.lite||!Film.job)return;Film.gap+=(dt-Film.gap)*.03;if(Film.gap>34){Film.lite=true;for(const k of ['A','B']){const c=Film.el[k];if(Film.job.k!==k){c.width=480;c.height=640}}}},
- say(path,clock,rate){const k=Film.shown==='A'?'B':'A',z=Film.el[k];Film.cur=k;if(Film.lite&&z.width>500){z.width=480;z.height=640}z.node=path[0];Film.job={k,path,clock,rate,last:'',join:-1,t0:0,from:[0,0,0],res(t){const d=Math.exp(-(t-this.t0)/260);return this.from.map(v=>v*d)}};z.off2=null;Film.draw();Film.swap(k,true)},
- draw(){const J=Film.job;if(!J)return;const c=Math.max(0,J.clock()),x=(c<PRE?c:PRE+(c-PRE)*J.rate)*24,n=J.path.length-1;
-  if(x>=n+.5){Film.job=null;Frames.trim(4);if(Film.cur===J.k)Film.roll('rest');return}
-  /* 1枚分の間は、半コマの絵を順に出す。はなれたコマへ移る時だけ、前の動きを流したまま、0.1秒かけて重ねて移る */
-  const step=i=>{const a=J.path[Math.min(n,i)],b=J.path[Math.min(n,i+1)];return [a,b,near(a,b)]},src=k=>Frames.cut.filter(c=>c<=k).length;
-  for(let j=0,m=Film.lite?8:14;j<m;j++){const [a,b,go]=step(Math.floor(x)+j);if(go)for(let k=Math.min(a,b);k<=Math.max(a,b);k++)Frames.want(k);else{Frames.want(a);Frames.want(b)}}
-  const T=Frames.pose.talk,V=Film.el[J.k],g=V.g,i=Math.floor(x),f=Math.min(1,x-i),[a,b,go]=step(i),now=performance.now();
-  let p=go?Math.round(a+(b-a)*f):Math.round(b-2+2*f);if(!go&&(p<0||src(p)!==src(b)))p=b;p=Frames.pick(p);
-  if(!go&&J.join!==i){J.join=i;const o=J.res(now);J.t0=now;J.from=T[a].map((v,k)=>(v-T[p][k])/100+o[k]);J.mix=[a,i]}
-  let q=0,z=0;if(J.mix){q=1-ease((x-J.mix[1])/2.4);z=Frames.pick(Math.min(T.length-1,Math.round(J.mix[0]+(x-J.mix[1])*2)));if(q<=.02||src(z)!==src(J.mix[0])){q=0;J.mix=null}}
-  const key=p+'|'+(q?z+'|'+q.toFixed(1):'');if(key===J.last)return;
-  const A=Frames.bmp.get(p)?.im,B=q?Frames.bmp.get(z)?.im:null;if(!A){Film.missed++;Frames.want(p);return}
-  const put=(im,c,o,al)=>{g.globalAlpha=al;if(Math.abs(o[0])+Math.abs(o[1])+Math.abs(o[2])<.03)return g.drawImage(im,0,0,V.width,V.height);const cx=T[c][0]/1e4*V.width,cy=T[c][1]/1e4*V.height;g.save();g.translate(cx+o[0]/100*V.width,cy+o[1]/100*V.height);g.rotate(o[2]*Math.PI/180);g.drawImage(im,-cx,-cy,V.width,V.height);g.restore()};
-  const o=J.res(now);put(A,p,o,1);if(B)put(B,z,o.map((v,k)=>v+(T[p][k]-T[z][k])/100),q);V.off2=o;V.node=p;J.last=o.some(v=>Math.abs(v)>.03)?'':key;Film.drawn++;Frames.trim()},
+ /* 動画 v を f 枚目に合わせて、絵が出せるまで待つ */
+ seek(v,f){v.pause();const t=(f+.5)/24;return new Promise(z=>{let n=0;const ok=()=>{if(n++)return;v.removeEventListener('seeked',ok);z(v.readyState>1)};if(Math.abs(v.currentTime-t)<.01&&v.readyState>1&&!v.seeking)return ok();v.addEventListener('seeked',ok);v.currentTime=t;setTimeout(ok,2500)})},
+ async ready(segs){if(!Film.ok||!Film.on||!Frames.ok||!segs)return false;Film.k=Film.shown==='A'?'B':'A';return Film.seek(Film.el[Film.k],segs[0][0])},
+ /* 動画を流しはじめ、本当に動き出したら、声を出すまでの残り(秒)を返す */
+ async go(segs,rate){const k=Film.k,v=Film.el[k],t0=v.currentTime;v.playbackRate=rate;try{await v.play()}catch(e){return null}for(let i=0;i<60&&v.currentTime<=t0+.001;i++)await new Promise(z=>requestAnimationFrame(z));
+  if(v.currentTime<=t0)return null;Film.cur=k;Film.swap(k,true);return (6/24-(v.currentTime-t0))/rate},
+ /* clock(): 声の時刻(秒) */
+ say(segs,clock,rate){let n=0;const S=segs.map(([f,l])=>{const o={f,l,x:n};n+=l;return o});Film.job={k:Film.cur,S,n,i:0,clock,rate,next:null,lead:0,go:false}},
+ /* 毎コマ: 声の時計と動画のずれを見て、少しずつ直す。つぎの場面は、先に見えない所で動かしておいてから、重ねて移る */
+ draw(){const J=Film.job;if(!J)return;const x=J.clock()*24*J.rate+6,c=J.S[J.i],v=Film.el[J.k],e=v.currentTime*24-.5-(c.f+x-c.x);
+  Film.trim(v,e,J.rate);if(Film.log.length<4000)Film.log.push([J.i,+x.toFixed(2),+e.toFixed(2)]);
+  const q=J.S[J.i+1];
+  if(q){const k=J.k==='A'?'B':'A',w=Film.el[k];
+   if(!J.next&&x>c.x+(J.i?6*J.rate:0)){J.next=w;J.lead=Math.min(8,q.f%Frames.one);J.go=false;J.set=false;Film.seek(w,q.f-J.lead).then(()=>{if(Film.job===J)J.set=true})}
+   if(J.set&&!J.go&&x>=q.x-J.lead-1){J.go=true;w.playbackRate=J.rate;w.play().catch(()=>{})}
+   if(J.go){Film.trim(w,w.currentTime*24-.5-(q.f+x-q.x),J.rate);if(x>=q.x-1.5){J.k=Film.cur=k;J.i++;J.next=null;J.set=false;J.go=false;Film.swap(k,'cut')}}}
+  else if(x>=J.n-1){Film.job=null;if(Film.cur===J.k)Film.roll('rest')}},
+ trim(v,e,rate){const a=Math.abs(e);if(a>7&&!v.seeking){v.currentTime=Math.max(0,v.currentTime-e/24);return}const z=a>1?rate*(1-Math.sign(e)*Math.min(.12,a*.05)):a<.4?rate:v.playbackRate;if(Math.abs(z-v.playbackRate)>.015||(z===rate&&v.playbackRate!==rate))v.playbackRate=z},
  /* 毎コマ: 動画を出すか、写真にもどすかを決める */
  step(t){const w=Film.ok&&!(talking&&Film.mute);if(!w)Film.since=t;
   if(w&&!Film.on&&t-Film.since>260){Film.on=true;Film.cur=null;Film.roll('rest');setTimeout(()=>Film.on&&$('film').classList.add('on'),90)}
@@ -104,7 +97,7 @@ const pos=(k,ms)=>{pose=k;clearTimeout(pos.t);if(ms)pos.t=setTimeout(()=>pose='r
 const nod=(d=1.1,n=1)=>{if(Film.on)return Film.nod(n);for(let i=0;i<n;i++)nods.push([performance.now()+i*640,d*(i?.7:1),620+Math.random()*160])};
 if(!still){
  let last=performance.now();const seed=Math.random()*99,wave=(t,f)=>Math.sin(t*f+seed)*.6+Math.sin(t*f*1.71+seed*2)*.4;
- const live=t=>{Film.step(t);const Q=1,dt=Math.min(.05,(t-last)/1000);Film.slim(Math.min(120,t-last));last=t;const s=t/1000,G=POSE[pose];
+ const live=t=>{Film.step(t);const Q=1,dt=Math.min(.05,(t-last)/1000);last=t;const s=t/1000,G=POSE[pose];
   for(let i=0;i<4;i++){vel[i]+=((G[i]-now[i])*7-vel[i]*5.1)*dt;now[i]+=vel[i]*dt}
   level+=((talking?stress:0)-level)*Math.min(1,dt*3.2);
   let d=0;nods=nods.filter(n=>t<n[0]+n[2]);for(const [a,q,l] of nods)if(t>a)d+=q*Math.sin((t-a)/l*Math.PI)**2;
@@ -119,8 +112,8 @@ if(!still){
 let ctx=null,node=null,stop=null;const packs={},clips=new Map();
 for(const e of['pointerdown','keydown'])addEventListener(e,()=>{try{ctx??=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state!=='running')ctx.resume()}catch(x){}},true);
 const need=p=>packs[p]??=get('v/'+p+'.json').catch(()=>{delete packs[p];return {}});
-/* コマの順番: 1文字目が始まりの位置、あとは前との差 */
-const unpath=s=>{const o=[];let p=0;for(const w of s.split(' ')){p+=parseInt(w,36);o.push(p)}return o};
+/* 流す場面: 「始まりのコマ,長さ」の並び */
+const unseg=s=>s.split(' ').map(w=>w.split(',').map(Number));
 /* 高さを変えずに、ゆっくりにする(波形の合う所をさがして重ねる) */
 function stretch(b,rate){const x=b.getChannelData(0),sr=b.sampleRate,N=Math.round(sr*.021)*2,H=N>>1,D=Math.round(sr*.009),L=Math.floor(x.length/rate),y=new Float32Array(L+N),w=new Float32Array(N);for(let i=0;i<N;i++)w[i]=.5-.5*Math.cos(2*Math.PI*i/N);
  let prev=-1;for(let o=0;o<L;o+=H){let a=Math.round(o*rate);if(prev>=0){const t=prev+H;let best=-2,ba=a;for(let d=-D;d<=D;d+=3){const p=a+d;if(p<0||p+N>=x.length||t+N>=x.length)continue;let c=0,e=1e-6,f=1e-6;for(let i=0;i<N;i+=6){const u=x[p+i],v=x[t+i];c+=u*v;e+=u*u;f+=v*v}c/=Math.sqrt(e*f);if(c>best){best=c;ba=p}}a=ba}
@@ -130,26 +123,30 @@ function stretch(b,rate){const x=b.getChannelData(0),sr=b.sampleRate,N=Math.roun
 function lead(b,on){if(on==null)return b;const x=b.getChannelData(0);let m=0;for(const v of x)m=Math.max(m,Math.abs(v));let i=0;while(i<x.length&&Math.abs(x[i])<=m*.05)i++;const cut=Math.round(i-on*b.sampleRate);S.lead=cut/b.sampleRate;if(Math.abs(cut)>b.sampleRate*.15||!cut)return b;const n=x.length-cut,o=ctx.createBuffer(1,n,b.sampleRate);if(cut>0)o.copyToChannel(x.subarray(cut),0);else o.copyToChannel(x,0,-cut);return o}
 async function clip(k,slow){const id=k+(slow?'~':'');if(clips.has(id))return clips.get(id);if(!ctx)return null;let d,rate=1,o=await need(S.packOf(k));
  if(slow&&o[k+'s'])d=o[k+'s'];else{d=o[k];if(slow)rate=.74}if(!d)return null;
- try{let buf=lead(await ctx.decodeAudioData(bytes(d[0]).buffer),d[4]);if(rate<1)buf=stretch(buf,rate);const c={buf,rate,path:d[3]?unpath(d[3]):null,...track(buf,d[1],d[2].map(m=>m/rate))};clips.set(id,c);if(clips.size>60)clips.delete(clips.keys().next().value);return c}catch(e){return null}}
+ try{let buf=lead(await ctx.decodeAudioData(bytes(d[0]).buffer),d[4]);if(rate<1)buf=stretch(buf,rate);const c={buf,rate,segs:d[3]?unseg(d[3]):null,vr:d[5]||1,...track(buf,d[1],d[2].map(m=>m/rate))};clips.set(id,c);if(clips.size>60)clips.delete(clips.keys().next().value);return c}catch(e){return null}}
 /* keep: すぐ次のせりふを話す時。静かな姿勢にもどさず、その場で待つ */
-const hush=keep=>{run++;try{node?.stop()}catch(e){}node=null;if(stop){stop();stop=null}talking=false;stress=0;close();if(Film.job){Film.job=null;if(keep!==true)Film.roll('rest')}};
+const hush=keep=>{run++;try{node?.stop()}catch(e){}node=null;if(stop){stop();stop=null}talking=false;stress=0;close();if(Film.job){Film.job=null;Film.roll('rest')}};
 /* 話し終わったら true、途中で止めたら false */
 async function speak(k,after='calm',slow=false){
  hush(true);const id=run;if(!still&&!S.failed&&!(Frames.ok&&Film.on)){for(let i=0;i<600&&!S.failed&&!(Frames.ok&&Film.on);i++){await wait(100);if(id!==run)return false}}
  if(S.jp&&k in S.lines)k='J'+k;const c=await clip(k,slow);if(id!==run)return false;if(!c){if(/^[AB]$/.test(Film.cur||''))Film.roll('rest');return true}
- let F=false;if(!still){await Film.settle();if(id!==run)return false;F=await Film.ready(c.path);if(id!==run)return false}
+ let F=false;if(!still){await Film.settle();if(id!==run)return false;F=await Film.ready(c.segs);if(id!==run)return false;
+  /* 前の切りかわりが終わってから動き出す(顔が二重に見えないように) */
+  for(let i=0;F&&i<60&&(Film.cur!==Film.shown||performance.now()<Film.swapAt);i++){await wait(15);if(id!==run)return false}}
  Film.mute=!F;mood('calm');if(pose==='think')pose='rest';talking=true;if(ctx.state!=='running')try{await ctx.resume()}catch(e){}if(id!==run)return false;
  let own=0;try{own=(+localStorage.mioSync||0)/1000}catch(e){}
- const lag=(ctx.outputLatency||ctx.baseLatency||0)+own,base=ctx.currentTime+(F?PRE:.12),n=ctx.createBufferSource();n.buffer=c.buf;n.connect(ctx.destination);n.start(base);node=n;
+ const lag=(ctx.outputLatency||ctx.baseLatency||0)+own,R=c.rate*c.vr;let left=.12;
+ if(F){const g=await Film.go(c.segs,R);if(id!==run)return false;if(g===null){F=false;Film.mute=true}else left=g}
+ const base=Math.max(ctx.currentTime+.01,ctx.currentTime+left-lag),n=ctx.createBufferSource();n.buffer=c.buf;n.connect(ctx.destination);n.start(base);node=n;
  /* 声の時計。細かいきざみは画面の時計で補う */
  let p0=performance.now(),c0=ctx.currentTime;const time=()=>{const p=performance.now(),t=c0+(p-p0)/1000;if(Math.abs(t-ctx.currentTime)>.07){p0=p;c0=ctx.currentTime;return c0}return t};
- if(F)Film.say(c.path,()=>time()-base-lag+PRE,c.rate);S.last={k,film:F,base,lag};
+ if(F)Film.say(c.segs,()=>time()-base-lag,R);S.last={k,film:F,base,lag,left};
  return new Promise(done=>{stop=()=>done(false);const end=c.buf.duration*1000;
   const tick=()=>{if(id!==run)return;const t=(time()-base-lag)*1000;if(t>=end){talking=false;stop=null;stress=0;close();mood(after);return done(true)}
    const x=Math.max(0,t/10),i=Math.min(c.o.length-2,Math.floor(x)),f=x-i,at=A=>A[i]*(1-f)+A[i+1]*f;stress=at(c.h);if(!still&&t>0&&!F)mouth(at(c.o),at(c.r));requestAnimationFrame(tick)};tick()})}
 /* 画面にもどってきた時、止まっていた動画を動かす */
 document.addEventListener('visibilitychange',()=>{const v=Film.el[Film.cur];if(!document.hidden&&Film.on&&v?.paused&&!v.ended)v.play().catch(()=>{})});
 /* 読みこみ: 先に静かな動画、つぎに話すコマ */
-const load=async note=>{if(still)return;try{await Film.load();await Frames.load(note)}catch(e){S.failed=true;note?.(-1)}};
+const load=async note=>{if(still)return;try{await Film.load(note)}catch(e){S.failed=true;note?.(-1)}};
 Object.defineProperty(S,'talking',{get:()=>talking});Object.defineProperty(S,'ctx',{get:()=>ctx});
 return Object.assign(S,{ver,speak,hush,nod,pos,mood,faces,need,load,rnd,Film,Frames})})();
