@@ -33,7 +33,7 @@ button:focus-visible{outline:3px solid var(--key);outline-offset:2px}
 .pic.mouth{z-index:2;transition:none;-webkit-mask:radial-gradient(ellipse 20.5% 12% at 46% 53.8%,#000 70%,transparent);mask:radial-gradient(ellipse 20.5% 12% at 46% 53.8%,#000 70%,transparent)}
 .pic.wink{opacity:1;z-index:3;transition:none;-webkit-mask:radial-gradient(ellipse 21% 5.5% at 47% 35.6%,#000 66%,transparent);mask:radial-gradient(ellipse 21% 5.5% at 47% 35.6%,#000 66%,transparent)}
 #film{position:absolute;inset:0;z-index:5;opacity:0;transition:opacity .4s ease-in-out;pointer-events:none;-webkit-mask:url(en/film.png) center/100% 100%;mask:url(en/film.png) center/100% 100%}#film.on{opacity:1}
-#film>*{position:absolute;inset:0;width:100%;height:100%;opacity:0;z-index:0}#film>.old{opacity:1;z-index:1}#film>.now{opacity:1;z-index:2;transition:opacity .45s ease-in-out}#film.quick>.now{transition-duration:.26s}
+#film>*{position:absolute;inset:0;width:100%;height:100%;opacity:0;z-index:0}#film>.old{opacity:1;z-index:1}#film>.now{opacity:1;z-index:2;transition:opacity .45s ease-in-out}#film.quick>.now{transition-duration:.26s}#film.cut>.now{transition-duration:.17s}
 .top{position:absolute;z-index:6;inset:0 0 auto;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 14px 34px;color:#fff;background:linear-gradient(#1f1015b0,#1f101500);text-shadow:0 1px 3px #0008}
 h1{margin:0;font-size:26px;line-height:1.1}.top p{margin:2px 0 0;font-size:15px;font-weight:700}.ver{font-size:13px;text-align:right;white-space:nowrap}
 .panel{position:absolute;z-index:7;inset:auto 0 0;max-height:57dvh;overflow:auto;overscroll-behavior:contain;padding:14px 14px 16px;display:flex;flex-direction:column;gap:8px;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:0 -8px 30px #1f101540}
@@ -44,7 +44,7 @@ h1{margin:0;font-size:26px;line-height:1.1}.top p{margin:2px 0 0;font-size:15px;
 <section class="room" id="room" aria-label="澪">
   <img id="back" src="en/bgw.jpg" alt=""><div id="under"></div>
   <div id="body"><div id="pics" role="img" aria-label="女性型アンドロイドの澪"></div><div id="film" aria-hidden="true"></div></div>
-  <div class="top"><div><h1>澪</h1><p id="where">英会話の練習相手</p></div><div class="ver">Ver. 5.4.0<div id="load"></div></div></div>
+  <div class="top"><div><h1>澪</h1><p id="where">英会話の練習相手</p></div><div class="ver">Ver. 5.5.0<div id="load"></div></div></div>
 </section>
 <style>
 .bar{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;color:var(--sub)}.bar i{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.bar b{display:block;height:100%;background:var(--key)}
@@ -78,8 +78,8 @@ dialog a{color:var(--key);font-weight:700}dialog::backdrop{background:#1f1015aa}
 <p><a id="old" href="../">前からの練習(書く・聞き取り・苦手復習)を開く</a></p>
 <p class="note">声: Kokoro-82M(Apache-2.0)。英語は af_heart、日本語は af_heart に jf_alpha を3割混ぜたもの</p>
 <button class="main" id="helpX">閉じる</button></dialog>
-<script src="mio.js?b=540"></script>
-<script src="app.js?b=540"></script>
+<script src="mio.js?b=550"></script>
+<script src="app.js?b=550"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js').catch(()=>{})</script>
 </body>
 </html>
