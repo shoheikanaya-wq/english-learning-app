@@ -1,9 +1,9 @@
 // CORE は版ごとに入れかえる。動画と声(MEDIA)は大きいので、版が変わっても残す(中身を変えた時は、ファイル名を変える)
-const CORE="english-learning-v1.3.1",MEDIA="mio-media-1",FILES=["./","index.html","data.js?v=131","app.js?v=131","face.json?v=131","manifest.webmanifest","icon-mio2-192.png","install-qr.svg?v=110"];
+const CORE="english-learning-v1.3.2",MEDIA="mio-media-1",FILES=["./","index.html","data.js?v=132","app.js?v=132","face.json?v=132","manifest.webmanifest","icon-mio2-192.png","install-qr.svg?v=110"];
 self.addEventListener("install",e=>e.waitUntil((async()=>{
   const c=await caches.open(CORE);await c.addAll(FILES.map(u=>new Request(u,{cache:"reload"})));
-  // 前の作り(0.x)からの切りかえだけは、聞かずに入れかえる
-  if((await caches.keys()).some(k=>k.startsWith("english-learning-v0.")))await self.skipWaiting();
+  // 前の作り(0.x)と、動かなかった 1.3.1 からの切りかえだけは、聞かずに入れかえる
+  if((await caches.keys()).some(k=>k.startsWith("english-learning-v0.")||k==="english-learning-v1.3.1"))await self.skipWaiting();
 })()));
 self.addEventListener("activate",e=>e.waitUntil((async()=>{
   for(const k of await caches.keys())if((k.startsWith("english-learning-")&&k!==CORE)||(k.startsWith("mio-media-")&&k!==MEDIA))await caches.delete(k);
