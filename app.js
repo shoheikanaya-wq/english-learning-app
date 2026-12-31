@@ -1,6 +1,6 @@
 {
-// 澪と英会話。会話の決まりは data.js。「返事を決める所」(route・byWords)と「顔と声を出す所」(say)は分けてある
-const VER='1.3.3',MEDIA='mio-media-1',AGAIN=8;
+// 澪と英会話。会話の決まりは data.js。「返事を決める所」(follow・guess)と「顔と声を出す所」(say)は分けてある
+const VER='1.4.0',MEDIA='mio-media-1',AGAIN=8;
 const Q={q0:0};
 // 動画番号。q0(聞く姿。切れ目のない約14秒)は 26番 として扱う
 const N=k=>k==='q0'?26:parseInt(k.slice(1));
@@ -63,7 +63,7 @@ const seek=(v,t)=>Math.abs(v.currentTime-t)<.03?Promise.resolve():new Promise(ok
 const tick=f=>{let d=0;const g=()=>{if(!d){d=1;f(performance.now())}};requestAnimationFrame(g);setTimeout(g,80)};
 const until=(v,t,id)=>new Promise(ok=>{let was=-1,at=performance.now();const f=()=>{if(id!==run)return ok(false);const n=performance.now();if(v.currentTime!==was){was=v.currentTime;at=n}else if(n-at>3000)return ok(true);if(v.currentTime>=t||v.ended)return ok(true);tick(f)};f()});
 // 返答例の次に出る動画を、1本ずつ先に取っておく
-let aheadId=0;async function ahead(){const me=++aheadId,ks=new Set;if(scene){const n=scene.s.turns[scene.k+1];if(n!==undefined)for(const i of turn(n).ids)ks.add('c'+T[i].c)}else for(const e of shown()){const m=e[3]?.match(/^e(\d+)_(\d+)$/);if(m)for(const i of NX[+m[1]][+m[2]])if(i)ks.add('c'+T[i].c)}
+let aheadId=0;async function ahead(){const me=++aheadId,ks=new Set;if(scene){const n=scene.s.turns[scene.k+1];if(n!==undefined)for(const i of turn(n).ids)ks.add('c'+T[i].c)}else for(const e of shown()){const [q,n]=parse(e[4]||'pick');if(TALK[n])for(const i of [q,TALK[n][0]])if(i)ks.add('c'+T[i].c)}
  for(const k of ks){if(me!==aheadId)return;await blob(k).catch(()=>{})}}
 
 // ---- 声 ----  日本語訳(n番号)と返答例(e番号_番号)の読み上げ
@@ -72,7 +72,9 @@ const PHONE=matchMedia('(pointer:coarse)').matches,A=new Audio(),hush=()=>A.paus
  sample1=x=>limit(speak(x[3]),15000,false);
 // ex: 今のせりふの返答例ぜんぶ。画面には PER 個ずつ見せる(page 番目)
 const PER=3;let page=0;const shown=()=>ex.slice(page*PER,page*PER+PER);
-let now=null,ex=[],scene=null;const seen=[],recent=[];
+let now=null,ex=[],scene=null;const seen=[];
+// node: 今いる話題の流れ(TALK の名前) lastR: 直前の反応 visits: 通った回数
+let node=null,lastR=0,asked=false;const visits={};
 
 // ---- 採点 ----  聞き取られた文字を、言おうとした文と単語ごとに比べる(声の音そのものは調べていない)
 let goal=null,drill=false,card=false;
@@ -116,8 +118,8 @@ function set(m){mode=m;const r=m==='ready',b=$('main');
  for(const k of ['gl','gr','gx','again','slow','jp','kb','next'])$(k).disabled=!r;for(const q of $('x').querySelectorAll('button'))q.disabled=!r;
  $('ax').textContent='返答例を最初から開く: '+(autoEx?'する':'しない');$('sv0').hidden=m!=='start'||saved;$('sc').disabled=!r&&m!=='start';$('sc').textContent=scene?`${scene.s.name} ${scene.k+1}/${scene.s.turns.length}`:'場面をえらぶ'}
 function close(){card=false;set(mode)}
-const hist=[],mark=()=>{if(now)hist.push({step,ex,you:$('you').textContent,scene:scene&&{...scene}});if(hist.length>40)hist.shift()};
-function goBack(){if(mode!=='ready'||!hist.length)return;const s=hist.pop();close();$('you').textContent=s.you;scene=s.scene;say(s.step,1,false,s.ex)}
+const hist=[],mark=()=>{if(now)hist.push({step,ex,node,lastR,you:$('you').textContent,scene:scene&&{...scene}});if(hist.length>40)hist.shift()};
+function goBack(){if(mode!=='ready'||!hist.length)return;const s=hist.pop();close();$('you').textContent=s.you;scene=s.scene;node=s.node;lastR=s.lastR;say(s.step,1,false,s.ex)}
 
 // ---- 顔と声を出す所 ----
 const calm=t=>CALM[`${t.c}_${t.e}`]??t.e+.3;
@@ -127,7 +129,7 @@ async function listen(id,first=500){if(cur==='q0')return;const v=await load('q0'
  await v.play();if(id!==run)return;go('q0',first)}
 // 話し始める前に、聞く姿がまばたきの途中なら、終わるまで少し待つ
 const blink=async id=>{for(let n=0;n<14&&cur==='q0'&&id===run;n++){const t=V.q0.v.currentTime;if(!(t>2.75&&t<3.6||t>3.75&&t<4.35))return;await wait(60)}};
-async function say(i,rate=1,jp=false,exs,after){recent.push(i);if(recent.length>10)recent.shift();if(after?.line>=0)blob('c'+T[after.line].c).catch(()=>{});hold='c'+(jp&&T[i].j||T[i]).c;drill=false;const id=++run,l=T[i],t=jp&&l.j||l,k='c'+t.c;if(exs?.length){ex=exs;page=0;examples()}else if(i!==step||!ex.length){const n=seen[i]=(seen[i]??-1)+1;ex=X[i].map((x,k)=>[...x,`e${i}_${k}`]);page=n%Math.ceil(ex.length/PER);examples()}step=i;now={en:l.en,ja:l.ja};hush();set('busy');
+async function say(i,rate=1,jp=false,exs,after){if(after?.line>=0)blob('c'+T[after.line].c).catch(()=>{});hold='c'+(jp&&T[i].j||T[i]).c;drill=false;const id=++run,l=T[i],t=jp&&l.j||l,k='c'+t.c;if(exs?.length){ex=exs;page=0;examples()}else if(i!==step||!ex.length){const n=seen[i]=(seen[i]??-1)+1;ex=X[i].map((x,k)=>[...x,`e${i}_${k}`]);page=n%Math.ceil(ex.length/PER);examples()}step=i;now={en:l.en,ja:l.ja};hush();set('busy');
  try{const v=await limit(load(k),12000);if(id!==run)return;v.preservesPitch=true;v.muted=false;
  // 同じ動画を続けて使う時は、いったん聞く姿をはさむ
  if(cur===k){await listen(id,350);if(id!==run)return}
@@ -144,25 +146,42 @@ async function say(i,rate=1,jp=false,exs,after){recent.push(i);if(recent.length>
  }catch(e){if(id===run){$('ja').textContent='うまく動きませんでした。「もう一度」を押してください。';set('ready')}}}
 
 // ---- 返事を決める所 ----
-function plan([a,b]){if(recent.includes(b)&&b!==47&&b!==18&&b!==59)b=TOPIC.find(i=>!recent.includes(i))??1;return a&&(a===58||!recent.includes(a))&&T[a].c!==undefined?{i:a,after:{line:b}}:{i:b}}
+// ふだんの会話は、話題ごとの流れ(TALK)を順に進む。話題が終わったら、澪が「別の話をしよう」と言ってから、次の話題を選んでもらう
+const parse=x=>{const i=x.indexOf('>');return i<0?[0,x]:[+x.slice(0,i),x.slice(i+1)]};
+// 返答例。同じ所に2回目に来たら、ちがう3つから見せる。話題を選ぶ時は、まだ話していない話題を先に出す
+function options(n){const x=TALK[n][2],v=visits[n]||0;if(n==='pick'){const c=e=>e[4].includes('>')?99:visits[e[4]]||0;return[...x].sort((a,b)=>c(a)-c(b))}const k=v*PER%x.length;return[...x.slice(k),...x.slice(0,k)]}
+// 流れの n へ進む。r は先に言う反応。同じ反応は続けず、「I see」などで始まるせりふの前にも付けない
+function goNode(n,r=0){const [i]=TALK[n],exs=options(n);if(r===lastR||[1,6,7].includes(i))r=0;lastR=r;if(node!==n)asked=false;node=n;visits[n]=(visits[n]||0)+1;return r?say(r,1,false,undefined,{line:i,exs}):say(i,1,false,exs)}
+const follow=x=>{const [r,n]=parse(x);return goNode(n,r)};
 function sure(text){const t=text.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z' ]/g,' ').replace(/\s+/g,' ').trim();if(t.split(' ').length>8)return;const r=SURE.find(([x])=>x.test(t));if(!r||step<0)return;
- if(r[1]==='slow')return step===48||step===49?{i:step,rate:.8}:{i:48,after:{line:step,rate:.8}};if(r[1]==='again')return{i:step};return plan([r[1],r[2]])}
-function route(text,e){const q=sure(text);if(q&&(!e||q.rate||q.after?.rate||q.i===step))return e?{...q,e}:q;let m=e?.[3]?.match(/^e(\d+)_(\d+)$/);if(m)return{...plan(NX[+m[1]][+m[2]]),e};
- let best=0,at=null;for(const [w,i] of [[70,step],...T.slice(0,FREE).map((_,i)=>[85,i])])if(X[i])X[i].forEach((x,k)=>{const s=compare(x[0],text).score;if(s>=w&&s>best){best=s;at=[i,k]}});
- return at&&{...plan(NX[at[0]][at[1]]),e:[...X[at[0]][at[1]],`e${at[0]}_${at[1]}`]}}
-const byWords=text=>{const t=flat(text).join(' ')+' | '+words(text).join(' '),r=RULE.find(([x])=>x.test(t));return plan(r?[r[1],r[2]]:[0,recent.includes(1)?27:1])};
+ if(r[1]==='slow')return{i:48,after:{line:step,rate:.8}};if(r[1]==='again')return{i:step};return{to:r[1]}}
+const SMALL=new Set("i i'm i'll i've you he she it it's its we they my your me the a an some any this that there to in on at of for with from and but so or is am are was were be been do did does don't have has had go went going like very really much a lot too not no yes well just today".split(' '));
+// 返答例に無い答え。話題は変えずに続きへ進む
+function guess(text){const w=words(text),t=flat(text).join(' ')+' | '+w.join(' '),neg=/\b(not|never|no)\b/.test(t),d=TALK[node][1],feel=()=>{const f=FEEL.find(([x])=>x.test(t));return !f?0:neg&&f[1]===2?4:f[1]};
+ const want=(node==='pick'||/\b(talk|speak|chat|tell me) about\b/.test(t))&&WANT.find(([x])=>x.test(t));if(want)return goNode(want[1]);
+ if(/\b(don't know|don't understand|japanese|forgot|let me think)\b/.test(t)&&!asked){asked=true;return say(42,1,false,undefined,{line:step,exs:ex})}
+ if(/\b((how|what) about|and) you\b/.test(t)||/\b(do|are|did|can|have) you\b/.test(t)){const n=['day','hi','evening','morning'].includes(node)?'how':['food','music','movie','weekend'].includes(node)?'like':'';return n&&!visits[n]?goNode(n):goNode(d,53)}
+ if(['day','hi','how','evening','today','stay'].includes(node)){const a=ABOUT.find(([x])=>x.test(t));if(a)return goNode(a[1],feel())}
+ let best=0,to='';for(const e of TALK[node][2]){const s=words(e[0]);if(/\b(not|never|no|don't|haven't|wasn't)\b/.test(s.join(' '))!==neg)continue;const n=s.filter(x=>!SMALL.has(x)&&w.includes(x)).length;if(n>best){best=n;to=e[4]}}
+ const f=feel();return to?follow(to):goNode(f===4&&TALK[d][0]===25?'pick':d,f)}
 // e: 押した返答例。話した時は無し
-async function reply(text,e){text=text.trim().slice(0,400);if(!text)return;if(scene)return sceneReply(text,e);const r=route(text,e);
- if(e||r&&!r.e||!judge(text,r?.e?[r.e]:undefined))close();
+async function reply(text,e){text=text.trim().slice(0,400);if(!text)return;if(scene)return sceneReply(text,e);
+ const q=e?null:sure(text),here=ex,again=q&&!q.to;let hit=e;
+ if(!e&&!again){let b=69;for(const x of ex){const c=compare(x[0],text).score;if(c>b){b=c;hit=x}}}
+ if(e||again||q&&!hit||!judge(text,hit?[hit]:undefined))close();
  mark();set('busy');$('you').textContent='あなた: '+text;$('en').textContent='';$('ja').textContent='';
- if(e)await sample1(e);const n=r||byWords(text);return say(n.i,n.rate||1,false,undefined,n.after)}
-const forward=()=>{if(scene)return nextTurn();let i=step;do i=(i+1)%T.length;while(i===AGAIN||i>43||!T[i].en.includes('?'));return say(i)};
+ if(e)await sample1(e);
+ if(again)return q.after?say(q.i,1,false,undefined,{...q.after,exs:here}):say(step,1,false,here);
+ if(hit&&node)return follow(hit[4]);
+ if(q?.to){if(q.to==='52>')return say(52,1,false,undefined,{line:node?step:TALK.pick[0],exs:node?here:(node='pick',options('pick'))});return parse(q.to)[1]!==node?follow(q.to):goNode(TALK[node][1])}
+ return node?guess(text):goNode('pick')}
+const forward=()=>scene?nextTurn():goNode(node==='pick'?options('pick')[0][4]:'pick');
 
 // ---- 場面 ----  決まった順番で進む会話。scene: s=場面 k=何番目 miss=聞き返した回数
 const turn=n=>{const [q,x]=Array.isArray(n)?n:[n],ids=q.split('>').map(Number);return{ids,x}};
 function playTurn(){const s=scene.s,{ids,x}=turn(s.turns[scene.k]),exs=x?.map((e,j)=>[...e,`${s.id}${scene.k}_${j}`]);return ids.length>1?say(ids[0],1,false,undefined,{line:ids[1],exs}):say(ids[0],1,false,exs)}
 // 最後まで終わったら、ほめて、ふだんの会話にもどる
-function nextTurn(){scene.miss=0;if(++scene.k<scene.s.turns.length)return playTurn();scene=null;return say(44)}
+function nextTurn(){scene.miss=0;if(++scene.k<scene.s.turns.length)return playTurn();scene=null;node=null;return say(44)}
 async function sceneReply(text,e){const q=e?null:sure(text),here=ex,w=words(text).join(' ');
  // 用件(ゆっくり など)と名前には、点数を付けない
  if(e||q&&(q.rate||q.after?.rate||q.i===step)||step===67||!judge(text))close();mark();set('busy');$('you').textContent='あなた: '+text;$('en').textContent='';$('ja').textContent='';
@@ -171,7 +190,7 @@ async function sceneReply(text,e){const q=e?null:sure(text),here=ex,w=words(text
  return nextTurn()}
 function startScene(s){open('');close();unlock();hist.length=0;$('you').textContent='';scene={s,k:0,miss:0};playTurn()}
 function menu(){const l=$('ms');l.innerHTML='';const add=(name,about,f)=>{const b=document.createElement('button'),t=document.createElement('small');b.type='button';b.textContent=name;t.textContent=about;b.append(t);b.onclick=f;l.append(b)};
- if(scene)add('この場面をおわる','ふだんの会話にもどります',()=>{open('');close();scene=null;$('you').textContent='';say(20)});for(const s of S)add(s.name,s.about,()=>startScene(s))}
+ if(scene)add('この場面をおわる','ふだんの会話にもどります',()=>{open('');close();scene=null;$('you').textContent='';lastR=0;goNode('today')});for(const s of S)add(s.name,s.about,()=>startScene(s))}
 
 // ---- 聞き取り ----
 const SR=self.SpeechRecognition||self.webkitSpeechRecognition;let rec=null,buf='',heard=0,late=0,hint=0;
@@ -183,7 +202,7 @@ const drop=()=>{unarm();const r=rec;rec=null;try{r?.abort()}catch{}};
 const joined=rs=>{let o='';for(const r of rs){const t=r[0].transcript.trim(),a=o.toLowerCase(),b=t.toLowerCase();if(!t||a.endsWith(b))continue;o=b.startsWith(a)?t:o+' '+t}return o.trim()};
 function done(){unarm();const x=buf.trim();
  if(x){if(!drill)return reply(x);$('you').textContent='あなた: '+x;judge(x);drill=false;return back(now.ja)}
- if(drill||heard++){drill=false;return back('声が聞こえませんでした。もう一度押して話してください。')}say(AGAIN)}
+ if(drill||heard++){drill=false;return back('声が聞こえませんでした。もう一度押して話してください。')}say(AGAIN,1,false,undefined,{line:step,exs:ex})}
 function fail(r){if(mode!=='rec')return;unarm();
  if(r==='not-allowed'||r==='service-not-allowed')return toText('マイクが許可されていません(スマホの設定で、このアプリのマイクを許可すると話せます)。');
  if(r==='audio-capture')return toText('マイクが見つかりません。');
@@ -197,12 +216,12 @@ function hear(d=false){drill=d;if(!d)close();hush();buf='';if(!SR){noMic=true;re
  me.onend=()=>{if(me!==rec)return;rec=null;if(mode==='rec')bad&&bad!=='no-speech'&&!buf?fail(bad):done()};try{me.start()}catch{rec=null;fail('error')}}
 
 // ---- ボタン ----
-const hr=new Date().getHours(),HI=hr>=4&&hr<11?[56]:hr>=18||hr<4?[57,20]:Math.random()<.5?[0]:[60,20];
+const hr=new Date().getHours(),HI=hr>=4&&hr<11?'morning':hr>=18||hr<4?'evening':Math.random()<.5?'day':'hi';
 // スマホで声を出せるように、最初の1押しで3つの画面の音を開けておく(出だしは無音)
 const unlock=()=>{if(mode==='start')for(const {v,k} of POOL)v.play().then(()=>{if(cur!==k)v.pause()}).catch(()=>{})};
 $('sc').onclick=()=>open(sheet==='m'?'':'m');
 $('main').onclick=()=>{if(mode==='ready'){if(noMic){typing=true;set('ready');return $('t').focus()}return hear()}if(mode==='rec'){try{rec?.stop()}catch{}return}if(mode!=='start')return;
- unlock();say(HI[0],1,false,undefined,HI[1]===undefined?undefined:{line:HI[1]})};
+ unlock();goNode(HI)};
 $('next').onclick=()=>{if(mode!=='ready')return;close();set('busy');mark();$('you').textContent='';forward()};
 $('f').onsubmit=e=>{e.preventDefault();const x=$('t').value;if(mode!=='ready'||!x.trim())return;$('t').value='';$('t').blur();if(drill){$('you').textContent='あなた: '+x;judge(x);drill=false;return back(now.ja)}reply(x)};
 $('fb').onclick=()=>{$('t').value='';typing=drill=false;back(now.ja)};
@@ -216,7 +235,7 @@ $('jp').onclick=()=>{jaFor=now.en;line();if(T[step].j){wantX=true;say(step,1,tru
 $('qr').onclick=()=>{$('qi').hidden=!$('qi').hidden;if(!$('qi').hidden)$('qi').scrollIntoView({block:'nearest'})};
 
 // ---- 動画をスマホに保存する ----
-const FILES=[...new Set(['q0',...T.flatMap(t=>['c'+t.c,...(t.j?['c'+t.j.c]:[])])])].map(k=>`c/${k}.mp4`).concat(T.map((_,i)=>`v/n${i}.mp3`),X.flatMap((x,i)=>x.map((_,k)=>`e${i}_${k}`)).concat(S.flatMap(s=>s.turns.flatMap((n,i)=>(turn(n).x||[]).map((_,j)=>`${s.id}${i}_${j}`)))).map(f=>`v/${REDO[f]||f}.mp3`));
+const FILES=[...new Set(['q0',...T.flatMap(t=>['c'+t.c,...(t.j?['c'+t.j.c]:[])])])].map(k=>`c/${k}.mp4`).concat(T.map((_,i)=>`v/n${i}.mp3`),X.flatMap((x,i)=>x.map((_,k)=>`e${i}_${k}`)).concat(S.flatMap(s=>s.turns.flatMap((n,i)=>(turn(n).x||[]).map((_,j)=>`${s.id}${i}_${j}`))),Object.values(TALK).flatMap(n=>n[2].map(e=>e[3]).filter(f=>f[0]==='g'))).map(f=>`v/${REDO[f]||f}.mp3`));
 let saved=false,saving=false;const svText=t=>{for(const b of [$('sv'),$('sv0')])b.textContent=t},abs=u=>new URL(u,location).href;
 const missing=async()=>{const c=await caches.open(MEDIA),h=new Set((await c.keys()).map(r=>r.url));return FILES.filter(u=>!h.has(abs(u)))};
 const svState=async()=>{let left=FILES;try{left=await missing()}catch{}saved=!left.length;const mb=Math.max(1,Math.round(left.reduce((s,u)=>s+(u[0]==='c'?3.1:.014),0)));svText(saved?'動画は保存ずみです':left.length<FILES.length-60?`増えた分を保存する(約${mb}MB)`:'動画をスマホに保存する(約150MB)');$('sv').disabled=saved;if(mode==='start')$('sv0').hidden=saved};
@@ -235,8 +254,8 @@ if('serviceWorker'in navigator){let yes=false;const ask=w=>{if(!navigator.servic
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})}
 
 (async()=>{$('n').textContent=$('nz').textContent='Ver.'+VER;if('caches'in self)svState();else $('sv').hidden=$('sv0').hidden=saved=true;
- try{F=await(await fetch('face.json?v=133')).json();M=mid(F[26][24].reduce((a,x,i)=>(i%2?a.at(-1).push(x*P[26][0]+P[26][2]):a.push([x*P[26][0]+P[26][1]]),a),[]));fetch('seam.json?v=133').then(r=>r.json()).then(z=>{Z=z}).catch(()=>{});const w=await load('q0');w.loop=true;await w.play().catch(()=>{});go('q0',0);
-  const a=[...new Set(['c'+T[HI[0]].c,'c'+T[HI[1]??20].c,'c2','c12'])].slice(0,3);let n=0;await Promise.all(a.map(k=>load(k).then(()=>{$('ja').textContent=`準備しています… ${++n} / ${a.length}`})));
+ try{F=await(await fetch('face.json?v=140')).json();M=mid(F[26][24].reduce((a,x,i)=>(i%2?a.at(-1).push(x*P[26][0]+P[26][2]):a.push([x*P[26][0]+P[26][1]]),a),[]));fetch('seam.json?v=140').then(r=>r.json()).then(z=>{Z=z}).catch(()=>{});const w=await load('q0');w.loop=true;await w.play().catch(()=>{});go('q0',0);
+  const a=[...new Set(['c'+T[TALK[HI][0]].c,'c2','c12','c13'])].slice(0,3);let n=0;await Promise.all(a.map(k=>load(k).then(()=>{$('ja').textContent=`準備しています… ${++n} / ${a.length}`})));
   $('ja').textContent='下の「はじめる」を押してください';$('main').disabled=$('sc').disabled=false}
  catch(e){if(step<0)$('ja').textContent='読みこめませんでした。電波のよい所で、開き直してください。'}})();
 }
