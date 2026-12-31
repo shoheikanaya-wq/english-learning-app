@@ -1,11 +1,11 @@
 {
 // 澪と英会話。会話の決まりは data.js。「返事を決める所」(route・byWords)と「顔と声を出す所」(say)は分けてある
-const VER='1.3.2',MEDIA='mio-media-1',AGAIN=8;
+const VER='1.3.3',MEDIA='mio-media-1',AGAIN=8;
 const Q={q0:0};
 // 動画番号。q0(聞く姿。切れ目のない約14秒)は 26番 として扱う
 const N=k=>k==='q0'?26:parseInt(k.slice(1));
 const edge=(k,X,Y,g)=>{const e=E[N(k)],f=Y<620?1:Y>860?0:(860-Y)/240,n=Math.max(28,g-e+30),to=X<=e?X+g-e:X<e+n?g+(X-e)*(e+n-g)/n:X;return X+(to-X)*f};
-const $=i=>document.getElementById(i),V={};let F=null,step=-1,run=0;
+const $=i=>document.getElementById(i),V={};let F=null,Z={},step=-1,run=0;
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),limit=(p,ms,v)=>Promise.race([p,wait(ms).then(()=>{if(v===undefined)throw{code:'time'};return v})]);
 
 // ---- 映像 ----  ふだんは動画をそのまま映す。切り替える一瞬だけ上に重ねた画面(canvas)に描き、
@@ -29,6 +29,13 @@ function mover(A,B){const n=A.length;let ax=0,ay=0,bx=0,by=0;for(let i=0;i<n;i++
  const S=(x,y)=>[a*(x-ax)-b*(y-ay)+bx-x,b*(x-ax)+a*(y-ay)+by-y],R=A.map((p,i)=>{const d=S(...p);return [B[i][0]-p[0]-d[0],B[i][1]-p[1]-d[1]]});
  return (x,y)=>{const r=Math.hypot((x-ax)/250,(y-ay+45)/330);let w=r<.85?1:r>1.9?0:(1.9-r)/1.05;w=w*w*(3-2*w);const d=S(x,y);let sx=0,sy=0,sw=.35;
   for(let i=0;i<n;i++){const u=x-A[i][0],v=y-A[i][1],q=u*u+v*v;if(q>9000)continue;const g=Math.exp(-q/1800);sx+=g*R[i][0];sy+=g*R[i][1];sw+=g}return [w*d[0]+sx/sw,w*d[1]+sy/sw]}}
+// 髪・耳・首・肩のずれ(seam.json)。顔を合わせたあとに残る分を、40pxごとの表で足す。M: 聞く姿の顔の真ん中
+const mid=p=>[p.reduce((s,q)=>s+q[0],0)/p.length,p.reduce((s,q)=>s+q[1],0)/p.length];let M=null;
+function rest(k){const z=Z[N(k)];if(!z||k==='q0')return null;const t=V[k]?.v?.currentTime||0,b=z.reduce((a,x)=>Math.abs(x[0]-t)<Math.abs(a[0]-t)?x:a);return b.g||(b.g=Int8Array.from(atob(b[1]),c=>c.charCodeAt(0)))}
+function look(g,x,y){x=Math.max(0,Math.min(17.999,x/40));y=Math.max(0,Math.min(27.999,y/40));const i=x|0,j=y|0,u=x-i,w=y-j,p=(j*19+i)*2,f=n=>((g[p+n]*(1-u)+g[p+2+n]*u)*(1-w)+(g[p+38+n]*(1-u)+g[p+40+n]*u)*w)/2;return[f(0),f(1)]}
+// A を B へ動かす時に足す量。mv で動いた先を、聞く姿の位置に直して表を引く
+function full(A,B,a,b){const mv=mover(A,B);if(!a&&!b)return mv;const m=mid(B),dx=M[0]-m[0],dy=M[1]-m[1];return(x,y)=>{const d=mv(x,y),X=x+d[0]+dx,Y=y+d[1]+dy;if(a){const r=look(a,X,Y);d[0]+=r[0];d[1]+=r[1]}if(b){const r=look(b,X,Y);d[0]-=r[0];d[1]-=r[1]}return d}}
+let ra=null,rb=null;
 function paint(k,o,mv,amt,g){const v=V[k].v,[m,tx,ty]=P[N(k)];if(v.readyState<2)return;
  if(c2){c2.globalAlpha=o;c2.drawImage(v,tx,ty,720*m,1280*m);return}
  for(let y=0,i=0;y<=GY;y++)for(let x=0;x<=GX;x++,i+=2){const Y=y/GY*1280*m+ty,X=edge(k,x/GX*720*m+tx,Y,g),d=mv(X,Y);pos[i]=X+d[0]*amt;pos[i+1]=Y+d[1]*amt;uv[i]=x/GX;uv[i+1]=y/GY}
@@ -37,10 +44,10 @@ function paint(k,o,mv,amt,g){const v=V[k].v,[m,tx,ty]=P[N(k)];if(v.readyState<2)
 let cur=null,old=null,t0=0,dur=1;
 const smooth=t=>t*t*(3-2*t),face1=(k,on)=>{const v=V[k].v;v.style.zIndex=on?2:1;v.style.opacity=on?1:.01};
 function draw(now){if(!old)return;if(!V[old]?.v||!V[cur]?.v){old=null;return face1(cur,1)}const t=Math.max(0,Math.min(1,(now-t0)/dur)),s=smooth(t),A=face(old),B=face(cur),g=E[N(old)]*(1-s)+E[N(cur)]*s;
- paint(old,1,mover(A,B),s,g);paint(cur,s,mover(B,A),1-s,g);cv.style.transition='none';cv.style.opacity=1;
+ const o=smooth(Math.max(0,Math.min(1,(t-.2)/.6)));paint(old,1,full(A,B,ra,rb),s,g);if(o)paint(cur,o,full(B,A,rb,ra),1-s,g);cv.style.transition='none';cv.style.opacity=1;
  if(t<1)return tick(draw);
  face1(old,0);face1(cur,1);if(old!==cur)V[old].v.pause();old=null;requestAnimationFrame(()=>{if(!old){cv.style.transition='opacity .1s';cv.style.opacity=0}})}
-function go(k,ms){if(k===cur)return;if(cur&&!V[cur]?.v)cur=null;if(old&&!V[old]?.v)old=null;if(!cur){cur=k;return face1(k,1)}const busy=old;if(old&&old!==k){V[old].v.pause();face1(old,0)}old=cur;cur=k;t0=performance.now();dur=ms;if(!busy)tick(draw)}
+function go(k,ms){if(k===cur)return;if(cur&&!V[cur]?.v)cur=null;if(old&&!V[old]?.v)old=null;if(!cur){cur=k;return face1(k,1)}const busy=old;if(old&&old!==k){V[old].v.pause();face1(old,0)}old=cur;cur=k;ra=rest(old);rb=rest(cur);t0=performance.now();dur=ms;if(!busy)tick(draw)}
 
 // ---- 動画の読みこみ ----  話す動画を映す画面(video)は3つだけを使い回す
 const B={},POOL=[];let hold='';// hold: これから映す動画。横取りしない
@@ -228,7 +235,7 @@ if('serviceWorker'in navigator){let yes=false;const ask=w=>{if(!navigator.servic
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})}
 
 (async()=>{$('n').textContent=$('nz').textContent='Ver.'+VER;if('caches'in self)svState();else $('sv').hidden=$('sv0').hidden=saved=true;
- try{F=await(await fetch('face.json?v=132')).json();const w=await load('q0');w.loop=true;await w.play().catch(()=>{});go('q0',0);
+ try{F=await(await fetch('face.json?v=133')).json();M=mid(F[26][24].reduce((a,x,i)=>(i%2?a.at(-1).push(x*P[26][0]+P[26][2]):a.push([x*P[26][0]+P[26][1]]),a),[]));fetch('seam.json?v=133').then(r=>r.json()).then(z=>{Z=z}).catch(()=>{});const w=await load('q0');w.loop=true;await w.play().catch(()=>{});go('q0',0);
   const a=[...new Set(['c'+T[HI[0]].c,'c'+T[HI[1]??20].c,'c2','c12'])].slice(0,3);let n=0;await Promise.all(a.map(k=>load(k).then(()=>{$('ja').textContent=`準備しています… ${++n} / ${a.length}`})));
   $('ja').textContent='下の「はじめる」を押してください';$('main').disabled=$('sc').disabled=false}
  catch(e){if(step<0)$('ja').textContent='読みこめませんでした。電波のよい所で、開き直してください。'}})();
