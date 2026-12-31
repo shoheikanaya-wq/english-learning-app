@@ -1,5 +1,5 @@
 // CORE は版ごとに入れかえる。動画と声(MEDIA)は大きいので、版が変わっても残す(中身を変えた時は、ファイル名を変える)
-const CORE="english-learning-v1.1.1",MEDIA="mio-media-1",FILES=["./","index.html","data.js?v=111","app.js?v=111","face.json?v=110","manifest.webmanifest","icon-mio2-192.png","install-qr.svg?v=110"];
+const CORE="english-learning-v1.2.0",MEDIA="mio-media-1",FILES=["./","index.html","data.js?v=120","app.js?v=120","face.json?v=110","manifest.webmanifest","icon-mio2-192.png","install-qr.svg?v=110"];
 self.addEventListener("install",e=>e.waitUntil((async()=>{
   const c=await caches.open(CORE);await c.addAll(FILES.map(u=>new Request(u,{cache:"reload"})));
   // 前の作り(0.x)からの切りかえだけは、聞かずに入れかえる

@@ -1,6 +1,6 @@
 {
 // 澪と英会話。会話の決まりは data.js。「返事を決める所」(route・byWords)と「顔と声を出す所」(say)は分けてある
-const VER='1.1.1',MEDIA='mio-media-1',AGAIN=8;
+const VER='1.2.0',MEDIA='mio-media-1',AGAIN=8;
 const Q={q0:0};
 // 動画番号。q0(聞く姿。切れ目のない約14秒)は 26番 として扱う
 const N=k=>k==='q0'?26:parseInt(k.slice(1));
@@ -56,13 +56,15 @@ const seek=(v,t)=>Math.abs(v.currentTime-t)<.03?Promise.resolve():new Promise(ok
 const tick=f=>{let d=0;const g=()=>{if(!d){d=1;f(performance.now())}};requestAnimationFrame(g);setTimeout(g,80)};
 const until=(v,t,id)=>new Promise(ok=>{let was=-1,at=performance.now();const f=()=>{if(id!==run)return ok(false);const n=performance.now();if(v.currentTime!==was){was=v.currentTime;at=n}else if(n-at>3000)return ok(true);if(v.currentTime>=t||v.ended)return ok(true);tick(f)};f()});
 // 返答例の次に出る動画を、1本ずつ先に取っておく
-let aheadId=0;async function ahead(){const me=++aheadId,ks=new Set;if(scene){const n=scene.s.turns[scene.k+1];if(n!==undefined)for(const i of turn(n).ids)ks.add('c'+T[i].c)}else for(const e of ex){const m=e[3]?.match(/^e(\d+)_(\d)$/);if(m)for(const i of NX[+m[1]][+m[2]])if(i)ks.add('c'+T[i].c)}
+let aheadId=0;async function ahead(){const me=++aheadId,ks=new Set;if(scene){const n=scene.s.turns[scene.k+1];if(n!==undefined)for(const i of turn(n).ids)ks.add('c'+T[i].c)}else for(const e of shown()){const m=e[3]?.match(/^e(\d+)_(\d+)$/);if(m)for(const i of NX[+m[1]][+m[2]])if(i)ks.add('c'+T[i].c)}
  for(const k of ks){if(me!==aheadId)return;await blob(k).catch(()=>{})}}
 
 // ---- 声 ----  日本語訳(n番号)と返答例(e番号_番号)の読み上げ
 const PHONE=matchMedia('(pointer:coarse)').matches,A=new Audio(),hush=()=>A.pause(),
  speak=f=>new Promise(ok=>{A.onended=A.onerror=A.onpause=()=>ok();A.src=`v/${REDO[f]||f}.mp3`;A.play().catch(()=>ok())}),
  sample1=x=>limit(speak(x[3]),15000,false);
+// ex: 今のせりふの返答例ぜんぶ。画面には PER 個ずつ見せる(page 番目)
+const PER=3;let page=0;const shown=()=>ex.slice(page*PER,page*PER+PER);
 let now=null,ex=[],scene=null;const seen=[],recent=[];
 
 // ---- 採点 ----  聞き取られた文字を、言おうとした文と単語ごとに比べる(声の音そのものは調べていない)
@@ -97,8 +99,8 @@ const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localSto
 let mode='start',typing=false,noMic=false,sheet='',wantG=false,wantX=false,jaFor='',autoEx=store('mio-ex')==='1';
 const line=()=>{if(!now)return;$('qe').textContent='澪: '+now.en;$('qj').textContent=now.ja;$('qj').hidden=jaFor!==now.en};
 const open=n=>{sheet=n;if(n==='xs')line();if(n==='m')menu();for(const k of ['xs','g','o','m'])$(k).hidden=k!==n;$('app').classList.toggle('up',n==='xs'||n==='g')};
-function examples(){const x=$('x');x.innerHTML='';
- for(const e of ex){const d=document.createElement('div'),b=document.createElement('button'),s=document.createElement('small'),h=document.createElement('button');b.type=h.type='button';b.lang='en';b.textContent=e[0];s.lang='ja';s.textContent=e[1]+' / '+e[2];b.append(s);
+function examples(){const x=$('x'),n=Math.ceil(ex.length/PER);x.innerHTML='';$('mo').textContent=`ほかの答え ${page+1}/${n}`;$('mo').hidden=n<2;
+ for(const e of shown()){const d=document.createElement('div'),b=document.createElement('button'),s=document.createElement('small'),h=document.createElement('button');b.type=h.type='button';b.lang='en';b.textContent=e[0];s.lang='ja';s.textContent=e[1]+' / '+e[2];b.append(s);
   h.className='h';h.textContent='聞く';h.setAttribute('aria-label',e[0]+' の発音を聞く');h.onclick=()=>{if(mode==='ready')sample1(e)};b.onclick=()=>{if(mode==='ready')reply(e[0],e)};d.append(b,h);x.append(d)}}
 function set(m){mode=m;const r=m==='ready',b=$('main');
  if(!r&&sheet!=='o')open('');else if(r&&wantG){wantG=wantX=false;open('g')}else if(r&&wantX&&ex.length){wantX=false;open('xs')}else if(r&&!sheet&&autoEx&&!typing&&ex.length)open('xs');
@@ -118,7 +120,7 @@ async function listen(id,first=500){if(cur==='q0')return;const v=await load('q0'
  await v.play();if(id!==run)return;go('q0',first)}
 // 話し始める前に、聞く姿がまばたきの途中なら、終わるまで少し待つ
 const blink=async id=>{for(let n=0;n<14&&cur==='q0'&&id===run;n++){const t=V.q0.v.currentTime;if(!(t>2.75&&t<3.6||t>3.75&&t<4.35))return;await wait(60)}};
-async function say(i,rate=1,jp=false,exs,after){recent.push(i);if(recent.length>10)recent.shift();if(after?.line>=0)blob('c'+T[after.line].c).catch(()=>{});hold='c'+(jp&&T[i].j||T[i]).c;drill=false;const id=++run,l=T[i],t=jp&&l.j||l,k='c'+t.c;if(exs?.length){ex=exs;examples()}else if(i!==step||!ex.length){const n=seen[i]=(seen[i]??-1)+1;ex=X[i].map((x,k)=>[...x,`e${i}_${k}`]).slice(n%2*2,n%2*2+2);examples()}step=i;now={en:l.en,ja:l.ja};hush();set('busy');
+async function say(i,rate=1,jp=false,exs,after){recent.push(i);if(recent.length>10)recent.shift();if(after?.line>=0)blob('c'+T[after.line].c).catch(()=>{});hold='c'+(jp&&T[i].j||T[i]).c;drill=false;const id=++run,l=T[i],t=jp&&l.j||l,k='c'+t.c;if(exs?.length){ex=exs;page=0;examples()}else if(i!==step||!ex.length){const n=seen[i]=(seen[i]??-1)+1;ex=X[i].map((x,k)=>[...x,`e${i}_${k}`]);page=n%Math.ceil(ex.length/PER);examples()}step=i;now={en:l.en,ja:l.ja};hush();set('busy');
  try{const v=await limit(load(k),12000);if(id!==run)return;v.preservesPitch=true;v.muted=false;
  // 同じ動画を続けて使う時は、いったん聞く姿をはさむ
  if(cur===k){await listen(id,350);if(id!==run)return}
@@ -138,7 +140,7 @@ async function say(i,rate=1,jp=false,exs,after){recent.push(i);if(recent.length>
 function plan([a,b]){if(recent.includes(b)&&b!==47&&b!==18&&b!==59)b=TOPIC.find(i=>!recent.includes(i))??1;return a&&(a===58||!recent.includes(a))&&T[a].c!==undefined?{i:a,after:{line:b}}:{i:b}}
 function sure(text){const t=text.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z' ]/g,' ').replace(/\s+/g,' ').trim();if(t.split(' ').length>8)return;const r=SURE.find(([x])=>x.test(t));if(!r||step<0)return;
  if(r[1]==='slow')return step===48||step===49?{i:step,rate:.8}:{i:48,after:{line:step,rate:.8}};if(r[1]==='again')return{i:step};return plan([r[1],r[2]])}
-function route(text,e){const q=sure(text);if(q&&(!e||q.rate||q.after?.rate||q.i===step))return e?{...q,e}:q;let m=e?.[3]?.match(/^e(\d+)_(\d)$/);if(m)return{...plan(NX[+m[1]][+m[2]]),e};
+function route(text,e){const q=sure(text);if(q&&(!e||q.rate||q.after?.rate||q.i===step))return e?{...q,e}:q;let m=e?.[3]?.match(/^e(\d+)_(\d+)$/);if(m)return{...plan(NX[+m[1]][+m[2]]),e};
  let best=0,at=null;for(const [w,i] of [[70,step],...T.slice(0,FREE).map((_,i)=>[85,i])])if(X[i])X[i].forEach((x,k)=>{const s=compare(x[0],text).score;if(s>=w&&s>best){best=s;at=[i,k]}});
  return at&&{...plan(NX[at[0]][at[1]]),e:[...X[at[0]][at[1]],`e${at[0]}_${at[1]}`]}}
 const byWords=text=>{const t=flat(text).join(' ')+' | '+words(text).join(' '),r=RULE.find(([x])=>x.test(t));return plan(r?[r[1],r[2]]:[0,recent.includes(1)?27:1])};
@@ -199,7 +201,7 @@ $('f').onsubmit=e=>{e.preventDefault();const x=$('t').value;if(mode!=='ready'||!
 $('fb').onclick=()=>{$('t').value='';typing=drill=false;back(now.ja)};
 $('gx').onclick=()=>{drill=false;open('');close()};$('gl').onclick=()=>sample1(goal);
 $('gr').onclick=()=>{if(mode!=='ready')return;open('');if(!noMic)return hear(true);drill=typing=true;set('ready');$('en').textContent=goal[0];$('ja').textContent='上の文を言って(キーボードのマイク)、送ってください';$('t').focus()};
-$('kb').onclick=()=>{open('');typing=true;set('ready');$('t').focus()};$('exb').onclick=()=>open('xs');$('st').onclick=()=>open(sheet==='o'?'':'o');$('chip').onclick=()=>open('g');for(const q of document.querySelectorAll('.sheet .cl'))q.onclick=()=>open('');
+$('kb').onclick=()=>{open('');typing=true;set('ready');$('t').focus()};$('mo').onclick=()=>{if(mode!=='ready')return;page=(page+1)%Math.ceil(ex.length/PER);examples();ahead()};$('exb').onclick=()=>open('xs');$('st').onclick=()=>open(sheet==='o'?'':'o');$('chip').onclick=()=>open('g');for(const q of document.querySelectorAll('.sheet .cl'))q.onclick=()=>open('');
 $('ax').onclick=()=>{autoEx=!autoEx;store('mio-ex',autoEx?'1':'0');$('ax').textContent='返答例を最初から開く: '+(autoEx?'する':'しない')};
 $('bk').onclick=()=>{if(mode==='rec'){drop();drill=false;return back(now.ja)}goBack()};
 $('again').onclick=()=>{wantX=true;say(step)};$('slow').onclick=()=>{wantX=true;say(step,.8)};
@@ -210,7 +212,7 @@ $('qr').onclick=()=>{$('qi').hidden=!$('qi').hidden;if(!$('qi').hidden)$('qi').s
 const FILES=[...new Set(['q0',...T.flatMap(t=>['c'+t.c,...(t.j?['c'+t.j.c]:[])])])].map(k=>`c/${k}.mp4`).concat(T.map((_,i)=>`v/n${i}.mp3`),X.flatMap((x,i)=>x.map((_,k)=>`e${i}_${k}`)).concat(S.flatMap(s=>s.turns.flatMap((n,i)=>(turn(n).x||[]).map((_,j)=>`${s.id}${i}_${j}`)))).map(f=>`v/${REDO[f]||f}.mp3`));
 let saved=false,saving=false;const svText=t=>{for(const b of [$('sv'),$('sv0')])b.textContent=t},abs=u=>new URL(u,location).href;
 const missing=async()=>{const c=await caches.open(MEDIA),h=new Set((await c.keys()).map(r=>r.url));return FILES.filter(u=>!h.has(abs(u)))};
-const svState=async()=>{let left=FILES;try{left=await missing()}catch{}saved=!left.length;const mb=Math.max(1,Math.round(left.reduce((s,u)=>s+(u[0]==='c'?3.1:.014),0)));svText(saved?'動画は保存ずみです':left.length<FILES.length-60?`増えた動画を保存する(約${mb}MB)`:'動画をスマホに保存する(約120MB)');$('sv').disabled=saved;if(mode==='start')$('sv0').hidden=saved};
+const svState=async()=>{let left=FILES;try{left=await missing()}catch{}saved=!left.length;const mb=Math.max(1,Math.round(left.reduce((s,u)=>s+(u[0]==='c'?3.1:.014),0)));svText(saved?'動画は保存ずみです':left.length<FILES.length-60?`増えた分を保存する(約${mb}MB)`:'動画をスマホに保存する(約120MB)');$('sv').disabled=saved;if(mode==='start')$('sv0').hidden=saved};
 async function saveAll(){if(saving||saved)return;saving=true;$('sv').disabled=$('sv0').disabled=true;
  try{navigator.storage?.persist?.().catch(()=>{});const c=await caches.open(MEDIA),list=await missing(),w=u=>u[0]==='c'?30:.2,all=list.reduce((s,u)=>s+w(u),0);let n=0,bad=null;
   const show=()=>svText(`保存しています… ${Math.min(99,Math.floor(n/all*100))}%(画面を閉じないでください)`);show();
