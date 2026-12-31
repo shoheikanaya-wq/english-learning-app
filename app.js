@@ -1,6 +1,6 @@
 {
 // 澪と英会話。会話の決まりは data.js。「返事を決める所」(route・byWords)と「顔と声を出す所」(say)は分けてある
-const VER='1.2.0',MEDIA='mio-media-1',AGAIN=8;
+const VER='1.3.0',MEDIA='mio-media-1',AGAIN=8;
 const Q={q0:0};
 // 動画番号。q0(聞く姿。切れ目のない約14秒)は 26番 として扱う
 const N=k=>k==='q0'?26:parseInt(k.slice(1));
@@ -212,7 +212,7 @@ $('qr').onclick=()=>{$('qi').hidden=!$('qi').hidden;if(!$('qi').hidden)$('qi').s
 const FILES=[...new Set(['q0',...T.flatMap(t=>['c'+t.c,...(t.j?['c'+t.j.c]:[])])])].map(k=>`c/${k}.mp4`).concat(T.map((_,i)=>`v/n${i}.mp3`),X.flatMap((x,i)=>x.map((_,k)=>`e${i}_${k}`)).concat(S.flatMap(s=>s.turns.flatMap((n,i)=>(turn(n).x||[]).map((_,j)=>`${s.id}${i}_${j}`)))).map(f=>`v/${REDO[f]||f}.mp3`));
 let saved=false,saving=false;const svText=t=>{for(const b of [$('sv'),$('sv0')])b.textContent=t},abs=u=>new URL(u,location).href;
 const missing=async()=>{const c=await caches.open(MEDIA),h=new Set((await c.keys()).map(r=>r.url));return FILES.filter(u=>!h.has(abs(u)))};
-const svState=async()=>{let left=FILES;try{left=await missing()}catch{}saved=!left.length;const mb=Math.max(1,Math.round(left.reduce((s,u)=>s+(u[0]==='c'?3.1:.014),0)));svText(saved?'動画は保存ずみです':left.length<FILES.length-60?`増えた分を保存する(約${mb}MB)`:'動画をスマホに保存する(約120MB)');$('sv').disabled=saved;if(mode==='start')$('sv0').hidden=saved};
+const svState=async()=>{let left=FILES;try{left=await missing()}catch{}saved=!left.length;const mb=Math.max(1,Math.round(left.reduce((s,u)=>s+(u[0]==='c'?3.1:.014),0)));svText(saved?'動画は保存ずみです':left.length<FILES.length-60?`増えた分を保存する(約${mb}MB)`:'動画をスマホに保存する(約150MB)');$('sv').disabled=saved;if(mode==='start')$('sv0').hidden=saved};
 async function saveAll(){if(saving||saved)return;saving=true;$('sv').disabled=$('sv0').disabled=true;
  try{navigator.storage?.persist?.().catch(()=>{});const c=await caches.open(MEDIA),list=await missing(),w=u=>u[0]==='c'?30:.2,all=list.reduce((s,u)=>s+w(u),0);let n=0,bad=null;
   const show=()=>svText(`保存しています… ${Math.min(99,Math.floor(n/all*100))}%(画面を閉じないでください)`);show();
@@ -228,7 +228,7 @@ if('serviceWorker'in navigator){let yes=false;const ask=w=>{if(!navigator.servic
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})}
 
 (async()=>{$('n').textContent=$('nz').textContent='Ver.'+VER;if('caches'in self)svState();else $('sv').hidden=$('sv0').hidden=saved=true;
- try{F=await(await fetch('face.json?v=110')).json();const w=await load('q0');w.loop=true;await w.play().catch(()=>{});go('q0',0);
+ try{F=await(await fetch('face.json?v=130')).json();const w=await load('q0');w.loop=true;await w.play().catch(()=>{});go('q0',0);
   const a=[...new Set(['c'+T[HI[0]].c,'c'+T[HI[1]??20].c,'c2','c12'])].slice(0,3);let n=0;await Promise.all(a.map(k=>load(k).then(()=>{$('ja').textContent=`準備しています… ${++n} / ${a.length}`})));
   $('ja').textContent='下の「はじめる」を押してください';$('main').disabled=$('sc').disabled=false}
  catch(e){if(step<0)$('ja').textContent='読みこめませんでした。電波のよい所で、開き直してください。'}})();
