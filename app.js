@@ -1,24 +1,218 @@
-const KEY="englishLearningApp_v02",OLD="englishLearningApp_v01",D={mode:"auto",showJa:true,daily:5,done:{},weak:{},listenWeak:{},history:[]};const safeJSON=k=>{try{return JSON.parse(localStorage.getItem(k)||"{}")}catch(e){return {}}};let old=safeJSON(OLD),s=Object.assign({},D,old,safeJSON(KEY));s.listenWeak=s.listenWeak||{};let cur=null,i=0,step="listen";const root=document.querySelector("#app"),save=()=>localStorage.setItem(KEY,JSON.stringify(s)),setTheme=t=>{document.body.dataset.theme=t||"home"},esc=x=>String(x).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));function say(t,r=1){speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=r;speechSynthesis.speak(u)}function sayDialog(a,b){speechSynthesis.cancel();let u1=new SpeechSynthesisUtterance(a),u2=new SpeechSynthesisUtterance(b);u1.lang=u2.lang="en-US";u1.rate=u2.rate=.92;u1.onend=()=>setTimeout(()=>speechSynthesis.speak(u2),280);speechSynthesis.speak(u1)}function home(){cur=null;document.body.dataset.scene="home";setTheme("home");root.innerHTML='<section class="hero"><h1>今日の練習</h1><div>1日 '+s.daily+'問。聞く → 話す → 書く → 会話</div><button id="today">▶ 今日の練習を始める</button></section><section class="card"><b>進捗</b><div>完了：'+Object.keys(s.done).length+'　苦手：'+Object.keys(s.weak).length+'</div></section><section class="homeVisual"><div class="homeSky">☁️　✈️</div><div class="homePeople">👩‍💼 💬 👨‍🔧</div><b>英語を使う場面から覚えよう</b><span>日常・旅行・仕事を、見てイメージしながら練習</span></section><h2>コース</h2><div class="grid">'+ENGLISH_COURSE.categories.map(c=>{let count=ENGLISH_COURSE.lessons.filter(l=>l.cat===c[0]).length;let ico={basic:"🔤",intermediate:"🗣️",daily:"🏠",travel:"✈️",work:"🔧",advanced:"💡",master:"🌟"}[c[0]]||"📘";return '<button class="cat cat-'+c[0]+'" data-cat="'+c[0]+'"><span class="catArt">'+ico+'</span><b>'+c[1]+'</b><span>'+count+'単元　'+c[2]+'</span></button>'}).join("")+'</div><div class="grid" style="margin-top:14px"><button class="cat" id="weak">苦手復習<span>間違えた表現を優先</span></button><button class="cat" id="listenWeak">🎧 リスニング苦手<span>聞き取れなかった表現</span></button><button class="cat" id="hist">学習履歴<span>これまでの記録</span></button></div><section class="card installBox"><h2>📱 スマホに入れる</h2><div class="installRow"><img src="https://quickchart.io/qr?text=https%3A%2F%2Fshoheikanaya-wq.github.io%2Fenglish-learning-app%2Finstall.html&size=300&margin=3" alt="英語アプリのインストールQRコード"><div><b>スマホのカメラでQRを読み取る</b><p>QRでこのページを開いたら、下のボタンから「英語」を独立したアプリとして入れます。</p><button class="primary installAppBtn" id="installApp">📲 英語をインストール</button><div id="installHelp"></div><p class="hint">インストール後はホーム画面の「英語」アイコンから起動します。</p></div></div></section>';today.onclick=startToday;document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>category(b.dataset.cat));weak.onclick=weakReview;let lw=document.querySelector("#listenWeak");if(lw)lw.onclick=listenWeakReview;hist.onclick=history;let ib=document.querySelector("#installApp");if(ib){ib.onclick=installApp;refreshInstallButton()}}function category(c){document.body.dataset.scene=c;setTheme(c);let a=ENGLISH_COURSE.lessons.filter(x=>x.cat===c),n=ENGLISH_COURSE.categories.find(x=>x[0]===c)[1];root.innerHTML='<button onclick="home()">← ホーム</button><div class="categoryHero"><div class="sceneTag">ENGLISH COURSE</div><h1>'+n+'</h1><p>'+sceneIntro(c)+'</p></div><div class="grid lessonGrid">'+a.map(l=>'<button class="lessonTile" onclick="startLesson(\''+l.id+'\')"><span class="lessonMiniArt">'+({airport:"✈️",hotel:"🏨",train:"🚆",restaurant:"🍽️",shopping:"🛍️",inspection:"🔎",repair:"🔧",safety:"🦺",greeting:"👋",introduction:"🙋",directions:"📍",help:"🤝"}[l.scene]||"💬")+'</span><b>'+esc(l.title)+'</b><small>タップして練習</small></button>').join("")+'</div>'}function sceneVisual(){let k=(cur&&cur.scene)||document.body.dataset.scene||"home",m={airport:["✈️","空港","搭乗口やチェックインカウンターで"],hotel:["🏨","ホテル","フロントで宿泊の手続きをするとき"],train:["🚆","電車","駅やホームで移動するとき"],restaurant:["🍽️","レストラン","店員さんに注文や会計を頼むとき"],shopping:["🛍️","買い物","店員さんに商品・サイズ・支払いを聞くとき"],sightseeing:["🗺️","観光","行き先やおすすめを相談するとき"],emergency:["🆘","緊急時","困ったことを周囲に伝えるとき"],inspection:["🔎","点検","設備の状態を確認するとき"],pressure:["⚙️","設備","圧力や機械の状態を伝えるとき"],cooling:["🌡️","温度","温度や冷却状態を確認するとき"],sensor:["📡","センサー","検出や信号の状態を確認するとき"],electrical:["⚡","電気","電気系統の異常を伝えるとき"],repair:["🔧","修理","故障箇所や作業内容を伝えるとき"],diagnosis:["🧭","故障診断","原因を切り分けるとき"],safety:["🦺","安全","危険や注意点を伝えるとき"],handover:["📋","引継ぎ","次の担当者へ状況を伝えるとき"],report:["📝","報告","結果や進捗を説明するとき"],transport:["🚌","移動","バス・タクシーなどを利用するとき"],directions:["📍","道案内","場所や行き方を尋ねるとき"],greeting:["👋","あいさつ","人に会ったとき・別れるとき"],introduction:["🙋","自己紹介","初対面の人と話し始めるとき"],response:["🙂","返事","質問に短く答えるとき"],clarification:["👂","聞き返し","聞こえない・分からないとき"],schedule:["🕒","時間・予定","時刻や予定を確認するとき"],help:["🤝","困ったとき","助けが必要なことを伝えるとき"]},v=m[k]||["💬","会話","この表現を使う場面をイメージしよう"];return '<div class="sceneVisual scene-'+k+'"><div class="sceneArt"><span class="sceneIcon">'+v[0]+'</span><span class="scenePerson">👤</span><span class="sceneBubble">💬</span></div><div><b>'+v[1]+'</b><small>'+v[2]+'</small></div></div>'}function sceneIntro(c){return({basic:"英語の土台を、短い実用表現から身につけます。",intermediate:"文をつなぎ、理由や状況まで説明できる英語へ。",daily:"家・外出・連絡など、毎日の生活で使う英語。",travel:"空港・ホテル・交通・食事・トラブルに対応する英語。",work:"確認・安全・設備・故障診断・引継ぎに使う英語。",advanced:"意見・仮説・条件・リスクを整理して伝える英語。",master:"即興、言い換え、交渉まで行う実戦英語。"})[c]||""}function startLesson(id){cur=ENGLISH_COURSE.lessons.find(x=>x.id===id);setTheme(cur.cat);document.body.dataset.scene=cur.scene||cur.id;i=0;step="listen";practice()}function pool(){return ENGLISH_COURSE.lessons.flatMap(l=>l.items.map((x,j)=>({...x,_id:l.id+"_"+j})))}function startToday(){let p=pool(),pri=[...p.filter(x=>s.weak[x._id]),...p.filter(x=>!s.done[x._id]&&!s.weak[x._id]),...p.filter(x=>s.done[x._id]&&!s.weak[x._id])],seen=new Set(),a=[];for(let x of pri){let cat=(x._id||"").replace(/[0-9_].*$/,"");if(!seen.has(cat)){a.push(x);seen.add(cat)}if(a.length>=s.daily)break}if(a.length<s.daily)for(let x of pri){if(!a.includes(x))a.push(x);if(a.length>=s.daily)break}cur={id:"today",title:"今日の練習",items:a.length?a:p.slice(0,s.daily)};i=0;step="listen";practice()}function listenWeakReview(){let p=pool(),a=p.filter(x=>s.listenWeak[x._id]);if(!a.length){root.innerHTML='<button onclick="home()">← ホーム</button><section class="card"><h1>🎧 リスニング苦手</h1>まだ聞き取り苦手の登録はありません。</section>';return}cur={id:"listenWeak",title:"リスニング苦手復習",items:a};i=0;step="listen";practice()}function weakReview(){let a=pool().filter(x=>s.weak[x._id]);if(!a.length){root.innerHTML='<button onclick="home()">← ホーム</button><section class="card"><h1>苦手復習</h1>まだ苦手登録はありません。</section>';return}cur={id:"weak",title:"苦手復習",items:a};i=0;step="listen";practice()}function iid(){return cur.items[i]._id||cur.id+"_"+i}function practice(){if(cur&&cur.cat)setTheme(cur.cat);let x=cur.items[i];if(!x){home();return}let L={listen:"聞く",speak:"話す",write:"書く",talk:"会話"};root.innerHTML='<button onclick="home()">← ホーム</button>'+sceneVisual()+'<h2>'+esc(cur.title)+'</h2><div class="microLabel">1回に1フレーズだけ練習</div><div>'+(i+1)+' / '+cur.items.length+'　<b>'+(s.mode==="auto"?"自動モード":"マニュアルモード")+'</b></div>'+(s.mode==="manual"?'<div class="manualNote">選んだ練習だけを繰り返せます。自動では次へ進みません。</div>':'')+'<div class="tabs">'+Object.keys(L).map(k=>'<button class="'+(step===k?"active":"soft")+'" onclick="setStep(\''+k+'\')">'+L[k]+'</button>').join("")+'</div><section class="card"><div id="phraseArea">'+(step==="listen"?'<div class="listenHidden"><span>🎧</span><b>まず音だけで聞いてみよう</b><button class="soft" id="revealText">英文を見る</button></div>':'<div class="phrase">'+esc(x.en)+'</div>'+(s.showJa?'<div class="jp">'+esc(x.ja)+'</div>':''))+'</div><div id="work"></div></section>';if(step==="listen"){let rv=document.querySelector("#revealText");if(rv)rv.onclick=()=>{document.querySelector("#phraseArea").innerHTML='<div class="phrase">'+esc(x.en)+'</div>'+(s.showJa?'<div class="jp">'+esc(x.ja)+'</div>':'')+'<div class="hint">聞こえた音と英文を見比べてください。</div>'}}if(x.alt&&step!=="listen"){let ab=document.querySelector("#altBtn");if(ab)ab.onclick=()=>{let box=document.querySelector("#altBox");box.innerHTML='<div class="altPhrase"><small>こんな言い方もできます</small><b>'+esc(x.alt)+'</b><button class="soft" id="altSound">🔊 聞く</button></div>';document.querySelector("#altSound").onclick=()=>say(x.alt)}}render()}function setStep(x){step=x;practice()}function autoNext(x){if(s.mode==="auto"){step=x;practice()}}function render(){let x=cur.items[i],w=document.querySelector("#work");if(step==="listen"){w.innerHTML='<div class="actions"><button class="primary" id="normal">🔊 通常速度</button><button class="soft" id="slow">🐢 ゆっくり</button></div><div class="listenCheck"><button class="soft" id="listenHard">△ 難しかった</button><button class="primary" id="listenOK">○ 聞けた</button></div>'+(s.mode==="manual"?'<div class="hint">何度でも聞けます。判定しても自動では次へ進みません。</div>':'');document.querySelector("#normal").onclick=()=>say(x.en,1);document.querySelector("#slow").onclick=()=>say(x.en,.68);document.querySelector("#listenHard").onclick=()=>{s.listenWeak[iid()]=1;save();if(s.mode==="auto")autoNext("speak")};document.querySelector("#listenOK").onclick=()=>{delete s.listenWeak[iid()];save();if(s.mode==="auto")autoNext("speak")}}else if(step==="speak"){w.innerHTML='<p>マイクに向かって英文を話してください。</p><button class="primary" style="width:100%" id="mic" aria-pressed="false">🎤 話す</button><div id="micStatus" class="micStatus" role="status" aria-live="polite">ボタンを押すと聞き取りを開始します。</div><div id="result"></div>'+(s.mode==="auto"?'<button class="soft" style="width:100%;margin-top:10px" id="n">書くへ</button>':'<div class="hint">結果を見ながら何度でも話せます。</div>');document.querySelector("#mic").onclick=()=>recognize(x.en);if(document.querySelector("#n"))n.onclick=()=>autoNext("write")}else if(step==="write"){w.innerHTML='<p><b>指またはペンで英文を書いてください。</b></p><canvas id="hand" class="handCanvas"></canvas><div class="actions"><button class="soft" id="clearInk">消す</button><button class="primary" id="showAnswer">正解を見る</button></div><div id="result"></div>'+(s.mode==="auto"?'<button class="soft" style="width:100%;margin-top:10px" id="n">会話へ</button>':'<div class="hint">何度でも消して書き直せます。</div>');setupHandwriting();clearInk.onclick=clearHandwriting;showAnswer.onclick=()=>{result.innerHTML='<div class="good">正解：<b>'+esc(x.en)+'</b><br><span class="hint">自分の手書きと見比べて確認してください。</span></div>'};if(document.querySelector("#n"))n.onclick=()=>autoNext("talk")}else{w.innerHTML='<p>AとBを聞き、会話の流れで練習します。</p><div class="actions"><button class="soft" id="a">🔊 Aを聞く</button><button class="soft" id="b">🔊 Bを聞く</button></div><button class="dialogPlay" id="dialogPlay">▶ A → Bを通して聞く</button><div class="good"><b>A:</b> '+esc(x.a)+'<br><b>B:</b> '+esc(x.b)+'</div>'+(x.alt?'<button class="altBtn" id="talkAlt">会話を別パターンにする</button><div id="talkAltBox"></div>':'')+(x.variants?'<button class="variantBtn" id="variantBtn">🎲 質問を変えて練習</button><div id="variantBox"></div>':'')+'<div class="selfCheck"><button class="soft" id="retry">△ もう一度</button><button class="primary" id="done">○ できた</button></div>';document.querySelector("#a").onclick=()=>say(x.a);document.querySelector("#b").onclick=()=>say(x.b);document.querySelector("#dialogPlay").onclick=()=>sayDialog(x.a,x.b);if(x.alt){document.querySelector("#talkAlt").onclick=()=>{document.querySelector("#talkAltBox").innerHTML='<div class="altPhrase"><small>別の返し方</small><b>'+esc(x.alt)+'</b><button class="soft" id="talkAltSound">🔊 聞く</button></div>';document.querySelector("#talkAltSound").onclick=()=>say(x.alt)}}if(x.variants){document.querySelector("#variantBtn").onclick=()=>{let v=x.variants[Math.floor(Math.random()*x.variants.length)],vq=typeof v==="string"?v:v.q,vr=typeof v==="string"?"":v.r;window.currentVariantReply=vr;document.querySelector("#variantBox").innerHTML='<div class="variantBox"><small>今度はこの質問</small><b>'+esc(vq)+'</b><div class="variantActions"><button class="soft" id="variantSound">🔊 聞く</button><button class="primary" id="quickReply">🎤 英語で即答</button></div><div id="quickResult"></div></div>';document.querySelector("#variantSound").onclick=()=>say(vq);document.querySelector("#quickReply").onclick=()=>quickReply()}}document.querySelector("#retry").onclick=()=>markWeak();document.querySelector("#done").onclick=complete}}let handCtx=null,handDrawing=false;function setupHandwriting(){let c=document.querySelector("#hand");if(!c)return;let d=devicePixelRatio||1,r=c.getBoundingClientRect();c.width=Math.max(1,r.width*d);c.height=Math.max(1,r.height*d);handCtx=c.getContext("2d");handCtx.scale(d,d);handCtx.lineWidth=4;handCtx.lineCap="round";handCtx.lineJoin="round";const pos=e=>{let q=c.getBoundingClientRect(),p=e.touches?e.touches[0]:e;return{x:p.clientX-q.left,y:p.clientY-q.top}};const start=e=>{e.preventDefault();handDrawing=true;let p=pos(e);handCtx.beginPath();handCtx.moveTo(p.x,p.y)};const move=e=>{if(!handDrawing)return;e.preventDefault();let p=pos(e);handCtx.lineTo(p.x,p.y);handCtx.stroke()};const end=e=>{if(e)e.preventDefault();handDrawing=false};c.addEventListener("pointerdown",start);c.addEventListener("pointermove",move);window.addEventListener("pointerup",end)}function clearHandwriting(){let c=document.querySelector("#hand");if(c&&handCtx)handCtx.clearRect(0,0,c.width,c.height)}function norm(x){return x.toLowerCase().replace(/[^a-z0-9' ]/g,"").replace(/\s+/g," ").trim()}function words(x){return norm(x).split(" ").filter(Boolean)}function analysis(target,heard){let t=words(target),h=words(heard),missing=t.filter(x=>!h.includes(x)),hit=t.length-missing.length;return{score:Math.round(100*hit/Math.max(t.length,1)),missing}}function quickReply(){let R=window.SpeechRecognition||window.webkitSpeechRecognition,out=document.querySelector("#quickResult");if(!R){out.innerHTML='<div class="warn">このブラウザでは音声認識を利用できません。声に出して答えてみましょう。</div>';return}let q=new R();q.lang="en-US";q.interimResults=false;q.maxAlternatives=1;q.onresult=e=>{let h=e.results[0][0].transcript;out.innerHTML='<div class="good"><small>あなたの返答</small><br><b>'+esc(h)+'</b></div>'+(window.currentVariantReply?'<div class="modelReply"><small>使える返答例</small><b>'+esc(window.currentVariantReply)+'</b><button class="soft" id="modelSound">🔊 返答例を聞く</button><div class="hint">完全一致する必要はありません。意味と自然な言い方を見比べます。</div></div>':'');let ms=document.querySelector("#modelSound");if(ms)ms.onclick=()=>say(window.currentVariantReply)};q.onerror=()=>out.innerHTML='<div class="warn">聞き取れませんでした。もう一度、短い英語でもいいので答えてみましょう。</div>';q.start()}let activeSpeechRecognition=null;
-function recognize(t){
- const R=window.SpeechRecognition||window.webkitSpeechRecognition;
- const out=document.querySelector("#result"),status=document.querySelector("#micStatus"),btn=document.querySelector("#mic");
- if(!out||!status||!btn)return;
- if(activeSpeechRecognition){activeSpeechRecognition.stop();return}
- if(!R){status.textContent="このブラウザでは音声認識を利用できません。";out.innerHTML='<div class="warn">Chromeなどの対応ブラウザでお試しください。</div>';return}
- const q=new R();activeSpeechRecognition=q;q.lang="en-US";q.interimResults=true;q.maxAlternatives=1;
- let finalText="",failed=false;
- const setStatus=(msg,active)=>{if(!status.isConnected)return;status.textContent=msg;status.classList.toggle("listening",!!active);btn.textContent=active?"■ 聞き取りを終了":"🎤 もう一度話す";btn.setAttribute("aria-pressed",active?"true":"false")};
- setStatus("マイクを準備しています…",true);out.innerHTML="";
- q.onstart=()=>setStatus("🔴 今、聞き取っています… 英語で話してください",true);
- q.onspeechstart=()=>setStatus("🔴 声を聞き取っています…",true);
- q.onresult=e=>{
-  let interim="";
-  for(let j=e.resultIndex;j<e.results.length;j++){let part=e.results[j][0].transcript;if(e.results[j].isFinal)finalText+=part+" ";else interim+=part}
-  if(interim.trim())setStatus("🔴 聞き取り中："+interim.trim(),true);
-  if(finalText.trim()){const h=finalText.trim(),z=analysis(t,h);if(z.score<80)s.weak[iid()]=1;else delete s.weak[iid()];save();out.innerHTML='<div class="'+(z.score>=80?"good":"warn")+'">認識された英語：<b>'+esc(h)+'</b><br>伝わった度の目安：<b>'+z.score+'%</b>'+(z.missing.length?'<br>聞き取られなかった語：<b>'+z.missing.map(esc).join(", ")+'</b><br>→ この語を意識してもう一度。':'<br>文全体が認識されました。')+'<div class="hint">※音素・アクセントを測る本格的な発音点ではありません。</div></div>'}
- };
- q.onerror=e=>{failed=true;const msg=({not:"", "not-allowed":"マイクの利用が許可されていません。ブラウザの設定で許可してください。","service-not-allowed":"音声認識サービスが利用できません。","no-speech":"声を聞き取れませんでした。もう一度お試しください。","audio-capture":"マイクが見つかりません。接続を確認してください。","network":"音声認識の通信に失敗しました。通信状態を確認してください。","aborted":"聞き取りを中止しました。"})[e.error]||"音声認識に失敗しました。もう一度お試しください。";setStatus(msg,false)};
- q.onend=()=>{if(activeSpeechRecognition===q)activeSpeechRecognition=null;if(!failed)setStatus(finalText.trim()?"✓ 聞き取りが完了しました。結果を確認してください。":"聞き取りを終了しました。もう一度話せます。",false)};
- try{q.start()}catch(e){activeSpeechRecognition=null;setStatus("マイクを開始できませんでした。もう一度お試しください。",false)}
+{
+// 澪と英会話。会話の決まりは data.js。「返事を決める所」(route・byWords)と「顔と声を出す所」(say)は分けてある
+const VER='1.0.0',MEDIA='mio-media-1',AGAIN=8;
+const Q={q0:0};
+// 動画番号。q0(聞く姿。切れ目のない約14秒)は 26番 として扱う
+const N=k=>k==='q0'?26:parseInt(k.slice(1));
+const edge=(k,X,Y,g)=>{const e=E[N(k)],f=Y<620?1:Y>860?0:(860-Y)/240,n=Math.max(28,g-e+30),to=X<=e?X+g-e:X<e+n?g+(X-e)*(e+n-g)/n:X;return X+(to-X)*f};
+const $=i=>document.getElementById(i),V={};let F=null,step=-1,run=0;
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),limit=(p,ms,v)=>Promise.race([p,wait(ms).then(()=>{if(v===undefined)throw{code:'time'};return v})]);
+
+// ---- 映像 ----  ふだんは動画をそのまま映す。切り替える一瞬だけ上に重ねた画面(canvas)に描き、
+// 目・鼻・口・輪郭の位置を合わせながら、今の顔を次の顔へ動かす
+const cv=$('k'),gl=cv.getContext('webgl',{alpha:false,antialias:false}),c2=gl?null:cv.getContext('2d');
+const GX=36,GY=44,NV=(GX+1)*(GY+1),pos=new Float32Array(NV*2),uv=new Float32Array(NV*2);let U,bp,bu,tex;
+if(gl){const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},g=gl.createProgram();
+ gl.attachShader(g,sh(gl.VERTEX_SHADER,'attribute vec2 p,u;varying vec2 v;void main(){v=u;gl_Position=vec4(p.x/360.-1.,1.-p.y/640.,0.,1.);}'));
+ gl.attachShader(g,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec2 v;uniform sampler2D t;uniform float o;void main(){gl_FragColor=vec4(texture2D(t,v).rgb,o);}'));
+ gl.linkProgram(g);gl.useProgram(g);U=gl.getUniformLocation(g,'o');gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+ const ix=[];for(let y=0;y<GY;y++)for(let x=0;x<GX;x++){const i=y*(GX+1)+x;ix.push(i,i+1,i+GX+1,i+1,i+GX+2,i+GX+1)}
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(ix),gl.STATIC_DRAW);
+ bp=gl.createBuffer();bu=gl.createBuffer();for(const [b,n] of [[bp,'p'],[bu,'u']]){const l=gl.getAttribLocation(g,n);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0)}
+ tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);for(const [a,b] of [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,a,b)}
+// その瞬間の顔の点(画面の座標)
+function face(k){let t=V[k].v.currentTime;if(k[0]==='q')t+=Q[k]
+ const L=F[N(k)],[m,x,y]=P[N(k)],f=Math.max(0,Math.min(L.length-1.001,t*24-.5)),i=f|0,r=f-i,o=[];for(let j=0;j<L[i].length;j+=2)o.push([(L[i][j]*(1-r)+L[i+1][j]*r)*m+x,(L[i][j+1]*(1-r)+L[i+1][j+1]*r)*m+y]);return o}
+// 顔Aを顔Bへ動かす向きと量を返す関数を作る
+function mover(A,B){const n=A.length;let ax=0,ay=0,bx=0,by=0;for(let i=0;i<n;i++){ax+=A[i][0]/n;ay+=A[i][1]/n;bx+=B[i][0]/n;by+=B[i][1]/n}
+ let a=0,b=0,q=0;for(let i=0;i<n;i++){const x=A[i][0]-ax,y=A[i][1]-ay,u=B[i][0]-bx,w=B[i][1]-by;a+=x*u+y*w;b+=x*w-y*u;q+=x*x+y*y}a/=q;b/=q;
+ const S=(x,y)=>[a*(x-ax)-b*(y-ay)+bx-x,b*(x-ax)+a*(y-ay)+by-y],R=A.map((p,i)=>{const d=S(...p);return [B[i][0]-p[0]-d[0],B[i][1]-p[1]-d[1]]});
+ return (x,y)=>{const r=Math.hypot((x-ax)/250,(y-ay+45)/330);let w=r<.85?1:r>1.9?0:(1.9-r)/1.05;w=w*w*(3-2*w);const d=S(x,y);let sx=0,sy=0,sw=.35;
+  for(let i=0;i<n;i++){const u=x-A[i][0],v=y-A[i][1],q=u*u+v*v;if(q>9000)continue;const g=Math.exp(-q/1800);sx+=g*R[i][0];sy+=g*R[i][1];sw+=g}return [w*d[0]+sx/sw,w*d[1]+sy/sw]}}
+function paint(k,o,mv,amt,g){const v=V[k].v,[m,tx,ty]=P[N(k)];if(v.readyState<2)return;
+ if(c2){c2.globalAlpha=o;c2.drawImage(v,tx,ty,720*m,1280*m);return}
+ for(let y=0,i=0;y<=GY;y++)for(let x=0;x<=GX;x++,i+=2){const Y=y/GY*1280*m+ty,X=edge(k,x/GX*720*m+tx,Y,g),d=mv(X,Y);pos[i]=X+d[0]*amt;pos[i+1]=Y+d[1]*amt;uv[i]=x/GX;uv[i+1]=y/GY}
+ gl.bindBuffer(gl.ARRAY_BUFFER,bp);gl.bufferData(gl.ARRAY_BUFFER,pos,gl.DYNAMIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,bu);gl.bufferData(gl.ARRAY_BUFFER,uv,gl.DYNAMIC_DRAW);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,v);gl.uniform1f(U,o);gl.drawElements(gl.TRIANGLES,GX*GY*6,gl.UNSIGNED_SHORT,0)}
+let cur=null,old=null,t0=0,dur=1;
+const smooth=t=>t*t*(3-2*t),face1=(k,on)=>{const v=V[k].v;v.style.zIndex=on?2:1;v.style.opacity=on?1:.01};
+function draw(now){if(!old)return;if(!V[old]?.v||!V[cur]?.v){old=null;return face1(cur,1)}const t=Math.max(0,Math.min(1,(now-t0)/dur)),s=smooth(t),A=face(old),B=face(cur),g=E[N(old)]*(1-s)+E[N(cur)]*s;
+ paint(old,1,mover(A,B),s,g);paint(cur,s,mover(B,A),1-s,g);cv.style.transition='none';cv.style.opacity=1;
+ if(t<1)return tick(draw);
+ face1(old,0);face1(cur,1);if(old!==cur)V[old].v.pause();old=null;requestAnimationFrame(()=>{if(!old){cv.style.transition='opacity .1s';cv.style.opacity=0}})}
+function go(k,ms){if(k===cur)return;if(cur&&!V[cur]?.v)cur=null;if(old&&!V[old]?.v)old=null;if(!cur){cur=k;return face1(k,1)}const busy=old;if(old&&old!==k){V[old].v.pause();face1(old,0)}old=cur;cur=k;t0=performance.now();dur=ms;if(!busy)tick(draw)}
+
+// ---- 動画の読みこみ ----  話す動画を映す画面(video)は3つだけを使い回す
+const B={},POOL=[];let hold='';// hold: これから映す動画。横取りしない
+const blob=k=>{if(!B[k]){const old=Object.keys(B).filter(x=>x!=='q0'&&!V[x]);if(old.length>10)delete B[old[0]];
+ B[k]=fetch('c/'+k+'.mp4').then(r=>{if(!r.ok)throw Error(k);return r.blob()}).catch(e=>{delete B[k];throw e})}return B[k]};
+const load=k=>{if(V[k])return V[k].p;const h=V[k]={};return h.p=(async()=>{const b=await blob(k),q=k[0]==='q';let v;
+ const s=q||POOL.length<3?null:POOL.find(s=>s.k!==cur&&s.k!==old&&s.k!==hold);
+ if(s){POOL.splice(POOL.indexOf(s),1);v=s.v;v.pause();delete V[s.k];URL.revokeObjectURL(v.src)}
+ else{v=document.createElement('video');v.playsInline=true;v.preload='auto';v.muted=q;$('s').prepend(v)}
+ if(!q)POOL.push({v,k});h.v=v;const [m,x,y]=P[N(k)];v.style.transform=`translate(${x/7.2}%,${y/12.8}%) scale(${m})`;v.src=URL.createObjectURL(b);
+ await new Promise((ok,ng)=>{v.onloadeddata=ok;v.onerror=ng;v.load()});return v})().catch(e=>{if(V[k]===h)delete V[k];throw e})};
+const seek=(v,t)=>Math.abs(v.currentTime-t)<.03?Promise.resolve():new Promise(ok=>{const f=()=>{clearTimeout(q);v.removeEventListener('seeked',f);ok()},q=setTimeout(f,1500);v.addEventListener('seeked',f);v.currentTime=t});
+const tick=f=>{let d=0;const g=()=>{if(!d){d=1;f(performance.now())}};requestAnimationFrame(g);setTimeout(g,80)};
+const until=(v,t,id)=>new Promise(ok=>{let was=-1,at=performance.now();const f=()=>{if(id!==run)return ok(false);const n=performance.now();if(v.currentTime!==was){was=v.currentTime;at=n}else if(n-at>3000)return ok(true);if(v.currentTime>=t||v.ended)return ok(true);tick(f)};f()});
+// 返答例の次に出る動画を、1本ずつ先に取っておく
+let aheadId=0;async function ahead(){const me=++aheadId,ks=new Set;for(const e of ex){const m=e[3]?.match(/^e(\d+)_(\d)$/);if(m)for(const i of NX[+m[1]][+m[2]])if(i)ks.add('c'+T[i].c)}
+ for(const k of ks){if(me!==aheadId)return;await blob(k).catch(()=>{})}}
+
+// ---- 声 ----  日本語訳(n番号)と返答例(e番号_番号)の読み上げ
+const PHONE=matchMedia('(pointer:coarse)').matches,A=new Audio(),hush=()=>A.pause(),
+ speak=f=>new Promise(ok=>{A.onended=A.onerror=A.onpause=()=>ok();A.src=`v/${f}.mp3`;A.play().catch(()=>ok())}),
+ sample1=x=>limit(speak(x[3]),15000,false);
+let now=null,ex=[];const seen=[],recent=[];
+
+// ---- 採点 ----  聞き取られた文字を、言おうとした文と単語ごとに比べる(声の音そのものは調べていない)
+let goal=null,drill=false,card=false;
+const SHORT={"i'm":'i am',"i'll":'i will',"i'd":'i would',"i've":'i have',"it's":'it is',"that's":'that is',"don't":'do not',"haven't":'have not',"you're":'you are',"can't":'can not',"cannot":'can not',"what's":'what is',"wanna":'want to',"gonna":'going to',"its":'it is',"im":'i am',"ive":'i have',"dont":'do not',"havent":'have not',"thats":'that is',"cant":'can not',"ok":'okay',"1":'one',"2":'two',"3":'three',"4":'four',"5":'five',"6":'six',"7":'seven',"8":'eight',"9":'nine',"10":'ten'};
+const words=t=>t.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9' ]/g,' ').split(/\s+/).filter(Boolean);
+const flat=t=>words(t).flatMap(w=>(SHORT[w]||w).split(' '));
+function near(a,b){const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const q=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]!==b[j-1]));p=q}}return 1-d[b.length]/Math.max(a.length,b.length,1)}
+// 言おうとした文 a と聞こえた文 b をならべて、点数と、ちがって聞こえた単語を出す
+function compare(a,b){const A=flat(a),B=flat(b),n=A.length,m=B.length,c=Array.from({length:n+1},()=>Array(m+1).fill(0));
+ for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--){const e=A[i]===B[j]?1:near(A[i],B[j])*.5;c[i][j]=Math.max(e+c[i+1][j+1],c[i+1][j],c[i][j+1])}
+ const miss=[];let i=0,j=0;while(i<n){if(j<m){const e=A[i]===B[j]?1:near(A[i],B[j])*.5;if(c[i][j]===e+c[i+1][j+1]){if(e<1)miss.push([A[i],B[j]]);i++;j++;continue}if(c[i][j]===c[i][j+1]){j++;continue}}miss.push([A[i],'']);i++}
+ return{score:Math.max(0,Math.min(100,Math.round(100*c[0][0]/Math.max(n,1)-Math.max(0,m-n)*4))),miss}}
+const TIPS=[[/^th(ank|ing|ink|ree|ird)|th$/,/th/,'th は、舌の先を上の歯に軽く当てて、息だけを出します。「ス」にしないのがコツ。'],[/th/,/th/,'th は、舌の先を上の歯に軽く当てて、声を出しながらふるわせます。「ザ」「ダ」にしないのがコツ。'],
+ [/^r|[bcdfgkpt]r/,/r/,'r は、舌をどこにも付けず、くちびるを少し丸めてから言います。'],[/l/,/l/,'l は、舌の先を上の前歯のうらに付けて言います。'],[/v/,/v/,'v は、上の歯を下くちびるに軽く当てて、声をふるわせます。「ブ」にしないのがコツ。'],[/^f|ph/,/f|ph/,'f は、上の歯を下くちびるに軽く当てて、息だけを出します。'],[/^w/,/^w/,'w は、くちびるをしっかり丸めて、前に出してから言います。'],[/r[a-z]?$/,/r/,'最後の r は、口をあまり開けず、舌を少しうしろへ引いて伸ばします。']];
+function tip([w,h]){if(w===h+'s'||w===h+'es')return'最後の s(ス・ズ)を、小さく短く付けます。';const t=TIPS.find(([a,b])=>a.test(w)&&!b.test(h));if(t)return t[2];
+ if(/[^aeiouy]e?$/.test(w)&&w.length>2)return'最後の音のあとに「ウ」や「オ」を足さず、短く止めます。';return h?'母音(ア・イ・ウ・エ・オの音)を、少し長めにはっきり言います。':'小さくなって聞こえなかったようです。前の単語に続けて、少し強めに言います。'}
+const praise=n=>n>=95?'ばっちり伝わりました！':n>=80?'よく伝わりました':n>=60?'だいたい伝わりました':'もう一度やってみよう';
+function put(id,label,text){const e=$(id);e.textContent='';if(!text)return;const b=document.createElement('b');b.textContent=label+' ';e.append(b,text)}
+function show(score,note,miss,fix,advice,foot){card=true;const [n,p]=$('gs').children;n.textContent=score==null?'…':score+'点';p.textContent=note;
+ const g=$('gt'),bad=new Set(miss);g.textContent='';for(const w of (goal?.[0]||'').split(' ')){if(g.childNodes.length)g.append(' ');const m=flat(w).some(x=>bad.has(x));if(m){const k=document.createElement('mark');k.textContent=w;g.append(k)}else g.append(w)}
+ put('gf','直すところ',fix);put('gp','発音のコツ',advice);$('gn').textContent=foot;$('gl').hidden=!goal;$('gr').hidden=!goal;$('g').scrollTop=0;$('chip').textContent=score==null?note:`${score}点 ${note} ›`;$('chip').disabled=score==null;if(drill)wantG=true;set(mode)}
+function close(){card=false;jid++;set(mode)}
+const tagged=(i,k)=>[...X[i][k],`e${i}_${k}`];
+function judge(text,only){const pick=(list,min)=>{let b=null;for(const e of list){const c=compare(e[0],text);if(c.score>=min&&(!b||c.score>b.c.score))b={e,c}}return b};
+ const best=drill?pick([goal],0):pick(only||ex,65)||pick(X.flatMap((x,i)=>x.map((_,k)=>tagged(i,k))),75);if(!best)return false;
+ goal=best.e;const {score,miss}=best.c,done={},m=miss.filter(([w])=>!done[w]&&(done[w]=1)).slice(0,2);
+ show(score,praise(score),miss.map(x=>x[0]),m.map(([w,h])=>h?`「${w}」が「${h}」に聞こえました。`:`「${w}」が聞こえませんでした。`).join(' '),
+  m.length?m.map(x=>`${x[0]}: ${tip(x)}`).filter((x,i,a)=>i===0||x.split(': ')[1]!==a[0].split(': ')[1]).join(' '):'次は、文字を見ないで言ってみよう。','どの単語が聞き取られたかで出した点数です');return true}
+
+// ---- 画面 ----  start:始める前 busy:澪が話す ready:あなたの番 rec:聞き取り中
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
+let mode='start',typing=false,noMic=false,sheet='',wantG=false,wantX=false,jaFor='',autoEx=store('mio-ex')==='1';
+const line=()=>{if(!now)return;$('qe').textContent='澪: '+now.en;$('qj').textContent=now.ja;$('qj').hidden=jaFor!==now.en};
+const open=n=>{sheet=n;if(n==='xs')line();for(const k of ['xs','g','o'])$(k).hidden=k!==n;$('app').classList.toggle('up',n==='xs'||n==='g')};
+function examples(){const x=$('x');x.innerHTML='';
+ for(const e of ex){const d=document.createElement('div'),b=document.createElement('button'),s=document.createElement('small'),h=document.createElement('button');b.type=h.type='button';b.lang='en';b.textContent=e[0];s.lang='ja';s.textContent=e[1]+' / '+e[2];b.append(s);
+  h.className='h';h.textContent='聞く';h.setAttribute('aria-label',e[0]+' の発音を聞く');h.onclick=()=>{if(mode==='ready')sample1(e)};b.onclick=()=>{if(mode==='ready')reply(e[0],e)};d.append(b,h);x.append(d)}}
+function set(m){mode=m;const r=m==='ready',b=$('main');
+ if(!r&&sheet!=='o')open('');else if(r&&wantG){wantG=wantX=false;open('g')}else if(r&&wantX&&ex.length){wantX=false;open('xs')}else if(r&&!sheet&&autoEx&&!typing&&ex.length)open('xs');
+ $('chip').hidden=!card;b.disabled=m==='busy';b.className='b'+(m==='rec'?' rec':'');$('ml').textContent={start:'はじめる',busy:'…',ready:'押して話す',rec:'話し終わったら押す'}[m];
+ $('bk').disabled=r?!hist.length:m!=='rec';$('exb').disabled=!r||!ex.length;$('ct').hidden=typing&&r;$('f').hidden=!typing||!r;
+ for(const k of ['gl','gr','gx','again','slow','jp','kb','next'])$(k).disabled=!r;for(const q of $('x').querySelectorAll('button'))q.disabled=!r;
+ $('ax').textContent='返答例を最初から開く: '+(autoEx?'する':'しない');$('sv0').hidden=m!=='start'||saved}
+function close(){card=false;set(mode)}
+const hist=[],mark=()=>{if(now)hist.push({step,ex,you:$('you').textContent});if(hist.length>40)hist.shift()};
+function goBack(){if(mode!=='ready'||!hist.length)return;const s=hist.pop();close();$('you').textContent=s.you;say(s.step,1,false,s.ex)}
+
+// ---- 顔と声を出す所 ----
+const calm=t=>CALM[`${t.c}_${t.e}`]??t.e+.3;
+// 聞く姿へ移る。今の顔にいちばん近く、まばたきの途中でない所から始める
+async function listen(id,first=500){if(cur==='q0')return;const v=await load('q0');if(id!==run)return;v.loop=true;
+ if(cur&&V[cur]?.v){const f=face(cur),L=F[26],[m,x,y]=P[26];let best=1e9,at=0;for(let i=6;i<L.length-40;i+=4){if(i>64&&i<110)continue;let d=0;for(let j=0;j<36;j++)d+=Math.abs(L[i][j*2]*m+x-f[j][0])+Math.abs(L[i][j*2+1]*m+y-f[j][1]);if(d<best){best=d;at=i/24}}await seek(v,at)}
+ await v.play();if(id!==run)return;go('q0',first)}
+// 話し始める前に、聞く姿がまばたきの途中なら、終わるまで少し待つ
+const blink=async id=>{for(let n=0;n<14&&cur==='q0'&&id===run;n++){const t=V.q0.v.currentTime;if(!(t>2.75&&t<3.6||t>3.75&&t<4.35))return;await wait(60)}};
+async function say(i,rate=1,jp=false,exs,after){recent.push(i);if(recent.length>10)recent.shift();if(after?.line>=0)blob('c'+T[after.line].c).catch(()=>{});hold='c'+(jp&&T[i].j||T[i]).c;drill=false;const id=++run,l=T[i],t=jp&&l.j||l,k='c'+t.c;if(exs?.length){ex=exs;examples()}else if(i!==step||!ex.length){const n=seen[i]=(seen[i]??-1)+1;ex=X[i].map((x,k)=>[...x,`e${i}_${k}`]).slice(n%2*2,n%2*2+2);examples()}step=i;now={en:l.en,ja:l.ja};hush();set('busy');
+ try{const v=await limit(load(k),12000);if(id!==run)return;v.preservesPitch=true;v.muted=false;
+ // 同じ動画を続けて使う時は、いったん聞く姿をはさむ
+ if(cur===k){await listen(id,350);if(id!==run)return}
+ while(old===k){await new Promise(r=>setTimeout(r,40));if(id!==run)return}
+ v.pause();await seek(v,t.a);await blink(id);if(id!==run)return;v.playbackRate=rate;await v.play();if(id!==run)return;go(k,450);$('en').textContent=l.en;$('ja').textContent=l.ja;
+ if(!await until(v,t.e,id))return;v.playbackRate=1;
+ // 決まったせりふのあとに、続きの質問をする(動画の2つ目のせりふが出ないよう、先に聞く姿へ移る)
+ if(after){const p=load('c'+T[after.line].c).catch(()=>{});
+  // 次の動画がまだ届かない時は、この動画の2つ目のせりふが出る前に、聞く姿へ移る
+  if(!await until(v,Math.min(calm(t),t.e+.7),id))return;if(await Promise.race([p.then(()=>0),wait(60).then(()=>1)])){const n=++run;listen(n).catch(()=>{});await limit(p,12000,0);if(n!==run)return}
+  return say(after.line,after.rate||1)}
+ typing=false;set('ready');ahead();
+ if(await until(v,calm(t),id))await listen(id)
+ }catch(e){if(id===run){$('ja').textContent='うまく動きませんでした。「もう一度」を押してください。';set('ready')}}}
+
+// ---- 返事を決める所 ----
+function plan([a,b]){if(recent.includes(b)&&b!==47&&b!==18&&b!==59)b=TOPIC.find(i=>!recent.includes(i))??1;return a&&(a===58||!recent.includes(a))&&T[a].c!==undefined?{i:a,after:{line:b}}:{i:b}}
+function sure(text){const t=text.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z' ]/g,' ').replace(/\s+/g,' ').trim();if(t.split(' ').length>8)return;const r=SURE.find(([x])=>x.test(t));if(!r||step<0)return;
+ if(r[1]==='slow')return step===48||step===49?{i:step,rate:.8}:{i:48,after:{line:step,rate:.8}};if(r[1]==='again')return{i:step};return plan([r[1],r[2]])}
+function route(text,e){const q=sure(text);if(q&&(!e||q.rate||q.after?.rate||q.i===step))return e?{...q,e}:q;let m=e?.[3]?.match(/^e(\d+)_(\d)$/);if(m)return{...plan(NX[+m[1]][+m[2]]),e};
+ let best=0,at=null;for(const [w,i] of [[70,step],...T.map((_,i)=>[85,i])])if(X[i])X[i].forEach((x,k)=>{const s=compare(x[0],text).score;if(s>=w&&s>best){best=s;at=[i,k]}});
+ return at&&{...plan(NX[at[0]][at[1]]),e:[...X[at[0]][at[1]],`e${at[0]}_${at[1]}`]}}
+const byWords=text=>{const t=flat(text).join(' ')+' | '+words(text).join(' '),r=RULE.find(([x])=>x.test(t));return plan(r?[r[1],r[2]]:[0,recent.includes(1)?27:1])};
+// e: 押した返答例。話した時は無し
+async function reply(text,e){text=text.trim().slice(0,400);if(!text)return;const r=route(text,e);
+ if(e||r&&!r.e||!judge(text,r?.e?[r.e]:undefined))close();
+ mark();set('busy');$('you').textContent='あなた: '+text;$('en').textContent='';$('ja').textContent='';
+ if(e)await sample1(e);const n=r||byWords(text);return say(n.i,n.rate||1,false,undefined,n.after)}
+const forward=()=>{let i=step;do i=(i+1)%T.length;while(i===AGAIN||i>43||!T[i].en.includes('?'));return say(i)};
+
+// ---- 聞き取り ----
+const SR=self.SpeechRecognition||self.webkitSpeechRecognition;let rec=null,buf='',heard=0,late=0,hint=0;
+const HOW=PHONE?'下の欄を押し、キーボードのマイクで話すか、文字を入れてください':'下に英語を入力してください';
+const unarm=()=>{clearTimeout(late);clearTimeout(hint)},back=m=>{if(now)$('en').textContent=now.en;$('ja').textContent=m;set('ready')};
+const toText=m=>{typing=true;drill=false;back(m+HOW)};
+const drop=()=>{unarm();const r=rec;rec=null;try{r?.abort()}catch{}};
+// 端末によっては、途中の結果が何度も重なって届くので、続きの文は置きかえる
+const joined=rs=>{let o='';for(const r of rs){const t=r[0].transcript.trim(),a=o.toLowerCase(),b=t.toLowerCase();if(!t||a.endsWith(b))continue;o=b.startsWith(a)?t:o+' '+t}return o.trim()};
+function done(){unarm();const x=buf.trim();
+ if(x){if(!drill)return reply(x);$('you').textContent='あなた: '+x;judge(x);drill=false;return back(now.ja)}
+ if(drill||heard++){drill=false;return back('声が聞こえませんでした。もう一度押して話してください。')}say(AGAIN)}
+function fail(r){if(mode!=='rec')return;unarm();
+ if(r==='not-allowed'||r==='service-not-allowed')return toText('マイクが許可されていません(スマホの設定で、このアプリのマイクを許可すると話せます)。');
+ if(r==='audio-capture')return toText('マイクが見つかりません。');
+ drill=false;back(r==='network'?'ネットにつながっていないと、声を聞き取れません。返答例か「次へ」で続けられます。':'聞き取れませんでした。もう一度押してください。')}
+function hear(d=false){drill=d;if(!d)close();hush();buf='';if(!SR){noMic=true;return toText('このブラウザではマイクが使えません。')}
+ set('rec');$('you').textContent='';$('en').textContent=d?goal[0]:'';$('ja').textContent='マイクを準備しています…';
+ hint=setTimeout(()=>{if(mode==='rec')$('ja').textContent='マイクの許可を聞く画面が出ていたら、「許可」を押してください'},3000);late=setTimeout(()=>{if(mode==='rec'){drop();toText('マイクが始まりませんでした。')}},20000);
+ const me=rec=new SR;let bad='';me.lang='en-US';me.interimResults=true;
+ me.onstart=()=>{if(me!==rec)return;unarm();$('ja').textContent='聞いています。英語でどうぞ'};
+ me.onresult=e=>{if(me!==rec)return;buf=joined([...e.results]);if(mode==='rec')$('en').textContent=buf};me.onerror=e=>{bad=e.error};
+ me.onend=()=>{if(me!==rec)return;rec=null;if(mode==='rec')bad&&bad!=='no-speech'&&!buf?fail(bad):done()};try{me.start()}catch{rec=null;fail('error')}}
+
+// ---- ボタン ----
+const hr=new Date().getHours(),HI=hr>=4&&hr<11?[56]:hr>=18||hr<4?[57,20]:Math.random()<.5?[0]:[60,20];
+$('main').onclick=()=>{if(mode==='ready'){if(noMic){typing=true;set('ready');return $('t').focus()}return hear()}if(mode==='rec'){try{rec?.stop()}catch{}return}if(mode!=='start')return;
+ // スマホで声を出せるように、最初の1押しで3つの画面の音を開けておく(出だしは無音)
+ const first='c'+T[HI[0]].c;for(const {v,k} of POOL)if(k!==first)v.play().then(()=>{if(cur!==k)v.pause()}).catch(()=>{});
+ say(HI[0],1,false,undefined,HI[1]===undefined?undefined:{line:HI[1]})};
+$('next').onclick=()=>{if(mode!=='ready')return;close();set('busy');mark();$('you').textContent='';forward()};
+$('f').onsubmit=e=>{e.preventDefault();const x=$('t').value;if(mode!=='ready'||!x.trim())return;$('t').value='';$('t').blur();if(drill){$('you').textContent='あなた: '+x;judge(x);drill=false;return back(now.ja)}reply(x)};
+$('fb').onclick=()=>{$('t').value='';typing=drill=false;back(now.ja)};
+$('gx').onclick=()=>{drill=false;open('');close()};$('gl').onclick=()=>sample1(goal);
+$('gr').onclick=()=>{if(mode!=='ready')return;open('');if(!noMic)return hear(true);drill=typing=true;set('ready');$('en').textContent=goal[0];$('ja').textContent='上の文を言って(キーボードのマイク)、送ってください';$('t').focus()};
+$('kb').onclick=()=>{open('');typing=true;set('ready');$('t').focus()};$('exb').onclick=()=>open('xs');$('st').onclick=()=>open(sheet==='o'?'':'o');$('chip').onclick=()=>open('g');for(const q of document.querySelectorAll('.sheet .cl'))q.onclick=()=>open('');
+$('ax').onclick=()=>{autoEx=!autoEx;store('mio-ex',autoEx?'1':'0');$('ax').textContent='返答例を最初から開く: '+(autoEx?'する':'しない')};
+$('bk').onclick=()=>{if(mode==='rec'){drop();drill=false;return back(now.ja)}goBack()};
+$('again').onclick=()=>{wantX=true;say(step)};$('slow').onclick=()=>{wantX=true;say(step,.8)};
+$('jp').onclick=()=>{jaFor=now.en;line();if(T[step].j){wantX=true;say(step,1,true)}else speak('n'+step)};
+$('qr').onclick=()=>{$('qi').hidden=!$('qi').hidden;if(!$('qi').hidden)$('qi').scrollIntoView({block:'nearest'})};
+
+// ---- 動画をスマホに保存する ----
+const FILES=[...new Set(['q0',...T.flatMap(t=>['c'+t.c,...(t.j?['c'+t.j.c]:[])])])].map(k=>`c/${k}.mp4`).concat(T.map((_,i)=>`v/n${i}.mp3`),X.flatMap((x,i)=>x.map((_,k)=>`v/e${i}_${k}.mp3`)));
+let saved=false,saving=false;const svText=t=>{for(const b of [$('sv'),$('sv0')])b.textContent=t},abs=u=>new URL(u,location).href;
+const missing=async()=>{const c=await caches.open(MEDIA),h=new Set((await c.keys()).map(r=>r.url));return FILES.filter(u=>!h.has(abs(u)))};
+const svState=async()=>{try{saved=!(await missing()).length}catch{saved=false}svText(saved?'動画は保存ずみです':'動画をスマホに保存する(約100MB)');$('sv').disabled=saved;if(mode==='start')$('sv0').hidden=saved};
+async function saveAll(){if(saving||saved)return;saving=true;$('sv').disabled=$('sv0').disabled=true;
+ try{navigator.storage?.persist?.().catch(()=>{});const c=await caches.open(MEDIA),list=await missing(),w=u=>u[0]==='c'?30:.2,all=list.reduce((s,u)=>s+w(u),0);let n=0,bad=null;
+  const show=()=>svText(`保存しています… ${Math.min(99,Math.floor(n/all*100))}%(画面を閉じないでください)`);show();
+  const one=async()=>{for(let u;!bad&&(u=list.shift());){try{const r=await fetch(u);if(r.status!==200)throw Error(r.status);await c.put(abs(u),r);n+=w(u);show()}catch(e){bad=e}}};await Promise.all([one(),one(),one()]);if(bad)throw bad;await svState()}
+ catch(e){svText(e?.name==='QuotaExceededError'?'スマホの空きが足りません。空けてから、もう一度押す':'途中で止まりました。もう一度押すと続きから保存します');$('sv').disabled=false}
+ saving=false;$('sv0').disabled=false}
+$('sv').onclick=$('sv0').onclick=saveAll;
+
+// ---- 更新の知らせ ----
+if('serviceWorker'in navigator){let yes=false;const ask=w=>{if(!navigator.serviceWorker.controller)return;$('nv').hidden=false;$('ny').onclick=()=>{yes=true;$('nv').hidden=true;w.postMessage({type:'SKIP_WAITING'})};$('nn').onclick=()=>{$('nv').hidden=true}};
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(yes)location.reload()});
+ navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const seeIt=w=>w&&w.addEventListener('statechange',()=>{if(w.state==='installed')setTimeout(()=>{if(r.waiting===w)ask(w)},1500)});if(r.waiting)ask(r.waiting);seeIt(r.installing);r.addEventListener('updatefound',()=>seeIt(r.installing));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})}
+
+(async()=>{$('n').textContent=$('nz').textContent='Ver.'+VER;if('caches'in self)svState();else $('sv').hidden=$('sv0').hidden=saved=true;
+ try{F=await(await fetch('face.json?v=100')).json();const w=await load('q0');w.loop=true;await w.play().catch(()=>{});go('q0',0);
+  const a=[...new Set(['c'+T[HI[0]].c,'c'+T[HI[1]??20].c,'c2','c12'])].slice(0,3);let n=0;await Promise.all(a.map(k=>load(k).then(()=>{$('ja').textContent=`準備しています… ${++n} / ${a.length}`})));
+  $('ja').textContent='下の「はじめる」を押してください';$('main').disabled=false}
+ catch(e){if(step<0)$('ja').textContent='読みこめませんでした。電波のよい所で、開き直してください。'}})();
 }
-function checkWrite(t){let a=document.querySelector("#ans").value,ok=norm(a)===norm(t),out=document.querySelector("#result");if(!ok)s.weak[iid()]=1;else delete s.weak[iid()];save();out.innerHTML='<div class="'+(ok?"good":"warn")+'">'+(ok?"正解です。":"もう一度確認しましょう。<br>正解：<b>"+esc(t)+"</b>")+'</div>'}function markWeak(){s.weak[iid()]=1;save();if(s.mode==="auto"){i++;step="listen";practice()}else practice()}function complete(){let k=iid();delete s.weak[k];s.done[k]=Date.now();s.history.unshift({text:cur.items[i].en,at:new Date().toISOString()});s.history=s.history.slice(0,100);save();if(s.mode==="manual"){practice();return}i++;step="listen";practice()}function history(){setTheme("history");root.innerHTML='<button onclick="home()">← ホーム</button><h1>学習履歴</h1>'+(s.history.length?s.history.map(h=>'<section class="card">'+esc(h.text)+'<br><small>'+new Date(h.at).toLocaleString("ja-JP")+'</small></section>').join(""):'<section class="card">まだ履歴はありません。</section>')}function settings(){setTheme("settings");root.innerHTML='<button onclick="home()">← ホーム</button><h1>設定</h1><section class="card"><label>学習モード</label><select id="mode"><option value="auto">自動モード</option><option value="manual">マニュアルモード</option></select><label>1日の練習数</label><select id="daily"><option>3</option><option>5</option><option>10</option></select><label><input type="checkbox" id="ja" style="width:auto"> 日本語訳を表示</label><br><button class="primary" id="sv">保存</button></section>';mode.value=s.mode;daily.value=String(s.daily);ja.checked=s.showJa;sv.onclick=()=>{s.mode=mode.value;s.daily=+daily.value;s.showJa=ja.checked;save();home()}}let deferredInstall=null;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;refreshInstallButton()});window.addEventListener("appinstalled",()=>{deferredInstall=null;refreshInstallButton()});function isStandalone(){return window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true}function refreshInstallButton(){let b=document.querySelector("#installApp");if(!b)return;if(isStandalone()){b.textContent="✓ 英語はアプリとしてインストール済み";b.disabled=true}else if(deferredInstall){b.textContent="📲 英語をインストール";b.disabled=false}else{b.textContent="📲 英語をインストール";b.disabled=false}}async function installApp(){if(isStandalone())return;if(deferredInstall){deferredInstall.prompt();let r=await deferredInstall.userChoice;if(r.outcome==="accepted")deferredInstall=null;refreshInstallButton();return}let box=document.querySelector("#installHelp");if(box)box.innerHTML='<div class="hint">この端末では自動のインストール画面を呼び出せませんでした。Chromeのメニューから「アプリをインストール」または「ホーム画面に追加」を選んでください。</div>'}settingsBtn.onclick=settings;function showUpdate(reg){if(document.querySelector("#updateBar"))return;let b=document.createElement("div");b.id="updateBar";b.className="updateBar";b.innerHTML='<span>新しい版があります。</span><button id="applyUpdate">最新版に更新</button>';document.body.appendChild(b);document.querySelector("#applyUpdate").onclick=()=>{if(reg.waiting)reg.waiting.postMessage({type:"SKIP_WAITING"});else location.reload()}}if("serviceWorker"in navigator){let refreshing=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(refreshing)return;refreshing=true;location.reload()});navigator.serviceWorker.register("./sw.js").then(reg=>{reg.update();if(reg.waiting)showUpdate(reg);reg.addEventListener("updatefound",()=>{let nw=reg.installing;if(!nw)return;nw.addEventListener("statechange",()=>{if(nw.state==="installed"&&navigator.serviceWorker.controller)showUpdate(reg)})})}).catch(()=>{})}save();home();
