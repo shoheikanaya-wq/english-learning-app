@@ -1,6 +1,6 @@
 {
 // 澪と英会話。会話の決まりは data.js。「返事を決める所」(follow・guess)と「顔と声を出す所」(say)は分けてある
-const VER='1.9.0',MEDIA='mio-media-1',AGAIN=8;
+const VER='1.10.0',MEDIA='mio-media-1',AGAIN=8;
 const $=i=>document.getElementById(i),V={};let step=-1,run=0;
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),limit=(p,ms,v)=>Promise.race([p,wait(ms).then(()=>{if(v===undefined)throw{code:'time'};return v})]);
 
@@ -128,6 +128,9 @@ function guess(text){const w=words(text),t=flat(text).join(' ')+' | '+w.join(' '
  // 仕事の話で「直す・保全」と言ったら、機械の話へ。バイクの種類を聞いた時に「持っていない」なら、次の話題へ
  if(node==='job'&&!neg&&/\b(fix\w*|repair\w*|maintain\w*|maintenance)\b/.test(t))return goNode('machine',98);
  if(node==='bike'&&/\b(don't|do not|no longer) (have|own|ride)\b/.test(text.toLowerCase().replace(/’/g,"'")))return goNode('pick');
+ // 家族の話: 亡くなった話には続きを聞かず、次の話題へ。「いない・会っていない」には「一緒に何をするの?」を聞かない
+ if(['family','famsee','famdo','brotell'].includes(node)&&/\b(died|dead|passed away|lost)\b/.test(t))return goNode('pick',100);
+ if((node==='family'||node==='famsee')&&/\b(no family|never|not see|not seen|not (very )?(often|much)|not live with|long time|rarely)\b/.test(t))return goNode(/\bno family\b/.test(t)?'pick':'home',102);
  if(node==='like'){if(neg)return goNode('pick',102);const a=LIKE.find(([x])=>x.test(t));if(a)return goNode(a[1])}
  let best=0,to='';for(const e of TALK[node][2]){const s=words(e[0]);if(/\b(not|never|no|don't|haven't|wasn't)\b/.test(s.join(' '))!==neg)continue;const n=s.filter(x=>!SMALL.has(x)&&w.includes(x)).length;if(n>best){best=n;to=e[4]}}
  const f=feel();return to?follow(to):goNode(f===4&&TALK[d][0]===25?'pick':d,f)}
