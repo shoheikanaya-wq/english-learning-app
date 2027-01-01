@@ -1,6 +1,6 @@
 {
 // 澪と英会話。会話の決まりは data.js。「返事を決める所」(follow・guess)と「顔と声を出す所」(say)は分けてある
-const VER='1.10.0',MEDIA='mio-media-1',AGAIN=8;
+const VER='1.11.0',MEDIA='mio-media-1',AGAIN=8;
 const $=i=>document.getElementById(i),V={};let step=-1,run=0;
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),limit=(p,ms,v)=>Promise.race([p,wait(ms).then(()=>{if(v===undefined)throw{code:'time'};return v})]);
 
@@ -33,7 +33,7 @@ const load=k=>{if(V[k])return V[k].p;const h=V[k]={};return h.p=(async()=>{const
 const seek=(v,t)=>Math.abs(v.currentTime-t)<.03?Promise.resolve():new Promise(ok=>{const f=()=>{clearTimeout(q);v.removeEventListener('seeked',f);ok()},q=setTimeout(f,1500);v.addEventListener('seeked',f);v.currentTime=t});
 const tick=f=>{let d=0;const g=()=>{if(!d){d=1;f(performance.now())}};requestAnimationFrame(g);setTimeout(g,80)};
 // 返答例の次に出る動画を、1本ずつ先に取っておく
-let aheadId=0;async function ahead(){const me=++aheadId,ks=new Set;if(scene){const n=scene.s.turns[scene.k+1];if(n!==undefined)for(const i of turn(n).ids)ks.add(name(i,n!==undefined&&turn(n).ids.length>1&&i===turn(n).ids[0]))}else for(const e of shown()){const [q,n]=parse(e[4]||'pick');if(TALK[n]){if(q)ks.add(name(q,1));ks.add(name(lineOf(n,q)))}}
+let aheadId=0;async function ahead(){const me=++aheadId,ks=new Set;if(scene){const n=scene.s.turns[scene.k+1];if(n!==undefined)for(const i of turn(n).ids)ks.add(name(i,n!==undefined&&turn(n).ids.length>1&&i===turn(n).ids[0]))}else for(const e of shown()){const [q,l]=parse(e[4]||'pick');for(const n of l.split('/'))if(TALK[n]&&!gone.has(n)){if(q)ks.add(name(q,1));ks.add(name(lineOf(n,q)))}}
  for(const k of ks){if(me!==aheadId)return;await blob(k).catch(()=>{})}}
 
 // ---- 声 ----  日本語訳(n番号)と返答例(e番号_番号)の読み上げ
@@ -88,8 +88,8 @@ function set(m){mode=m;const r=m==='ready',b=$('main');
  for(const k of ['gl','gr','gx','again','slow','jp','kb','next'])$(k).disabled=!r;for(const q of $('x').querySelectorAll('button'))q.disabled=!r;
  $('ax').textContent='返答例を最初から開く: '+(autoEx?'する':'しない');$('sv0').hidden=m!=='start'||saved;$('sc').disabled=!r&&m!=='start';$('sc').textContent=scene?`${scene.s.name} ${scene.k+1}/${scene.s.turns.length}`:'場面をえらぶ'}
 function close(){card=false;set(mode)}
-const hist=[],mark=()=>{if(now)hist.push({step,ex,node,lastR,you:$('you').textContent,scene:scene&&{...scene}});if(hist.length>40)hist.shift()};
-function goBack(){if(mode!=='ready'||!hist.length)return;const s=hist.pop();close();$('you').textContent=s.you;scene=s.scene;node=s.node;lastR=s.lastR;say(s.step,1,false,s.ex)}
+const hist=[],mark=()=>{if(now)hist.push({step,ex,node,lastR,gone:[...gone],fq,you:$('you').textContent,scene:scene&&{...scene}});if(hist.length>40)hist.shift()};
+function goBack(){if(mode!=='ready'||!hist.length)return;const s=hist.pop();close();$('you').textContent=s.you;scene=s.scene;node=s.node;lastR=s.lastR;gone=new Set(s.gone);fq=s.fq;say(s.step,1,false,s.ex)}
 
 // ---- 顔と声を出す所 ----
 const name=(i,quick,jp)=>jp&&CLIP['j'+i]?'j'+i:quick&&CLIP['r'+i]?'r'+i:'l'+i;
@@ -114,7 +114,13 @@ function options(n){const x=TALK[n][2],v=visits[n]||0;if(n==='pick'){const c=e=>
 // 流れの n へ進む。r は先に言う反応。同じ反応は続けず、「I see」などで始まるせりふの前にも付けない
 // 次の話題を聞くせりふは2つを交代で使う。「教えてくれてありがとう」(102)のあとは、いつも103
 const lineOf=(n,r)=>n==='pick'&&(r===102||(visits[n]||0)%2===0)?103:TALK[n][0];
-function goNode(n,r=0){const i=lineOf(n,r),exs=options(n);if(r===lastR||[1,6,7].includes(i))r=0;lastR=r;if(node!==n)asked=false;node=n;visits[n]=(visits[n]||0)+1;return r?say(r,1,false,undefined,{line:i,exs}):say(i,1,false,exs)}
+// 食べ物の質問は、返答例ごとの 2〜3個(/ で区切る)から1つ選ぶ。聞いた質問と、同じ中身になる質問は出さない
+// 質問を5つ聞いたら「おすすめは?」で締める。gone: もう聞かない質問 fq: 聞いた数
+let gone=new Set,fq=0;const FQ=/^f(cook|where|when|who|shop|often|drink|make|rec)$/,PAIR={fcook:'fmake',fmake:'fcook',fwhere:'fshop',fshop:'fwhere'};
+function choose(n){const l=n.split('/');if(!FQ.test(l[0]))return n;let c=l.filter(x=>!gone.has(x));if(fq<3&&c.length>1)c=c.filter(x=>x!=='frec');
+ if(fq>=5||!c.length)return gone.has('frec')?'pick':'frec';return c[Math.random()*c.length|0]}
+function said(text){const t=text.toLowerCase().replace(/[’‘]/g,"'");for(const [re,ns] of SAID)if(re.test(t))for(const n of ns.split(' '))gone.add(n)}
+function goNode(n,r=0){n=choose(n);if(n==='food'||n==='foodwhy'){gone=new Set;fq=0}if(FQ.test(n)){gone.add(n);if(PAIR[n])gone.add(PAIR[n]);fq++}const i=lineOf(n,r),exs=options(n);if(r===lastR||[1,6,7].includes(i))r=0;lastR=r;if(node!==n)asked=false;node=n;visits[n]=(visits[n]||0)+1;return r?say(r,1,false,undefined,{line:i,exs}):say(i,1,false,exs)}
 const follow=x=>{const [r,n]=parse(x);return goNode(n,r)};
 function sure(text){const t=text.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z' ]/g,' ').replace(/\s+/g,' ').trim();if(t.split(' ').length>8)return;const r=SURE.find(([x])=>x.test(t));if(!r||step<0)return;
  if(r[1]==='slow')return{i:48,after:{line:step,rate:.8}};if(r[1]==='again')return{i:step};return{to:r[1]}}
@@ -133,7 +139,7 @@ function guess(text){const w=words(text),t=flat(text).join(' ')+' | '+w.join(' '
  if((node==='family'||node==='famsee')&&/\b(no family|never|not see|not seen|not (very )?(often|much)|not live with|long time|rarely)\b/.test(t))return goNode(/\bno family\b/.test(t)?'pick':'home',102);
  if(node==='like'){if(neg)return goNode('pick',102);const a=LIKE.find(([x])=>x.test(t));if(a)return goNode(a[1])}
  let best=0,to='';for(const e of TALK[node][2]){const s=words(e[0]);if(/\b(not|never|no|don't|haven't|wasn't)\b/.test(s.join(' '))!==neg)continue;const n=s.filter(x=>!SMALL.has(x)&&w.includes(x)).length;if(n>best){best=n;to=e[4]}}
- const f=feel();return to?follow(to):goNode(f===4&&TALK[d][0]===25?'pick':d,f)}
+ const f=feel();return to?follow(to):goNode(f===4&&TALK[d.split('/')[0]][0]===25?'pick':d,f)}
 // 形が似ているだけの文(I like movies と I like motorbikes)を同じとみなさない。大事な単語の6割以上と、「ない」の有無が合う時だけ
 const NO=/\b(not|never|no|don't|haven't|wasn't|can't|cannot|nothing|nobody)\b/;
 function alike(a,b){const A=words(a),B=words(b);if(NO.test(A.join(' '))!==NO.test(B.join(' ')))return false;const k=A.filter(x=>!SMALL.has(x));return !k.length||k.filter(x=>B.some(y=>near(x,y)>=.6)).length>=k.length*.6}
@@ -143,6 +149,7 @@ async function reply(text,e){text=text.trim().slice(0,400);if(!text)return;if(sc
  if(!e&&!again){let b=69;for(const x of ex){const c=compare(x[0],text).score;if(c>b&&alike(x[0],text)){b=c;hit=x}}}
  if(e||again||q&&!hit||!judge(text,hit?[hit]:undefined))close();
  mark();set('busy');$('you').textContent='あなた: '+text;$('en').textContent='';$('ja').textContent='';
+ if(!again&&node&&(node==='foodwhy'||FQ.test(node)))said(text);
  if(e)await sample1(e);
  if(again)return q.after?say(q.i,1,false,undefined,{...q.after,exs:here}):say(step,1,false,here);
  if(hit&&node)return follow(hit[4]);
