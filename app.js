@@ -1,9 +1,9 @@
 {
 // 澪と英会話。会話の決まりは data.js。「返事を決める所」(follow・guess)と「顔と声を出す所」(say)は分けてある
-const VER='1.7.2',MEDIA='mio-media-1',AGAIN=8;
+const VER='1.7.3',MEDIA='mio-media-1',AGAIN=8;
 const Q={q0:0};
 // 中身を作り直した動画。名前を変えると、保存ずみのスマホにも新しい方が届く
-const REMADE={q0:'i910',c57:'i957'},file=k=>`m/${REMADE[k]||k}.mp4`;
+const REMADE={q0:'i920',c57:'i958'},file=k=>`m/${REMADE[k]||k}.mp4`;
 // 動画番号。q0(聞く姿。切れ目のない約14秒)は 26番 として扱う
 const N=k=>k==='q0'?26:parseInt(k.slice(1));
 const edge=(k,X,Y,g)=>{const e=E[N(k)],f=Y<620?1:Y>860?0:(860-Y)/240,n=Math.max(28,g-e+30),to=X<=e?X+g-e:X<e+n?g+(X-e)*(e+n-g)/n:X;return X+(to-X)*f};
@@ -125,19 +125,20 @@ function goBack(){if(mode!=='ready'||!hist.length)return;const s=hist.pop();clos
 
 // ---- 顔と声を出す所 ----
 const calm=t=>CALM[`${t.c}_${t.e}`]??t.e+.3;
-// ---- つなぎ映像 ----  (試し。c57 のせりふ2つだけ)待ち姿(i910)は HOLD の時刻で必ず「基準の姿」を通る。
+// ---- つなぎ映像 ----  (試し。c57 のせりふ2つだけ)待ち姿(i920)は HOLD の時刻で必ず「基準の姿」を通る。
 // 基準の姿 → せりふ、せりふ → 基準の姿 の間は、前もって作った短い動画でつなぐ。切りかえは、同じ絵になっている時に行うので重ねない
-// LINK: 入りの動画、入りと一緒に流し始める時刻、もどりの動画、もどり始める時刻
-const HOLD=[1.083,2.167,4.792,5.875,6.958,8.042,9.125,10.208,11.292,12.375],LINK={'57_3.05':['i911',18/24,'i912',86/24],'57_8.45':['i913',122/24,'i914',206/24]};
+// もどりは約1.4秒かけて、止まらずに動いている待ち姿へ移る。c57 の明るさは待ち姿にそろえてある(i958)
+// LINK: 入りの動画、入りと一緒に流し始める時刻、もどりの動画、もどり始める時刻、その時の待ち姿の時刻
+const HOLD=[1.083,2.167,4.792,5.875,6.958,8.042,9.125,10.208,11.292,12.375],LINK={'57_3.05':['i921',18/24,'i922',76/24,145/24],'57_8.45':['i923',122/24,'i924',203/24,215/24]};
 let link=store('mio-link')==='1';const linkOf=t=>link&&LINK[`${t.c}_${t.e}`];
 function cut(k){const o=cur;if(k===o)return;old=null;cv.style.transition='none';cv.style.opacity=0;cur=k;face1(k,1);if(o&&V[o]?.v)requestAnimationFrame(()=>{if(cur!==o){face1(o,0);V[o].v.pause()}})}
 // 待ち姿が基準の姿を通るのを待って、つなぎ映像からせりふへ
 async function enter(v,k,[b,at],id,text){const w=await load(b);if(id!==run)return false;w.loop=false;w.pause();v.pause();await Promise.all([seek(w,0),seek(v,at+.01)]);const q=V.q0.v;
- for(const end=performance.now()+4000;;){if(id!==run)return false;const t=q.currentTime;if(HOLD.some(h=>t>=h-.03&&t<h+.06)||performance.now()>end)break;await new Promise(r=>tick(r))}
+ for(const end=performance.now()+4000;;){if(id!==run)return false;const t=q.currentTime;if(HOLD.some(h=>t>=h-.01&&t<h+.07)||performance.now()>end)break;await new Promise(r=>tick(r))}
  cut(b);await Promise.all([w.play(),v.play()]);text();if(!await until(w,17/24,id))return false;cut(k);return true}
 // せりふのあと、つなぎ映像で基準の姿へもどり、待ち姿へ
-async function leave(v,[,,b,at],id){const w=await load(b),q=await load('q0');if(id!==run)return;w.loop=false;w.pause();q.pause();q.loop=true;await Promise.all([seek(w,0),seek(q,HOLD[2+Math.random()*7|0])]);
- if(!await until(v,at,id))return;await w.play();if(!await until(w,.03,id))return;cut(b);if(!await until(w,21/24,id))return;await q.play();if(id===run)cut('q0')}
+async function leave(v,[,,b,at,qt],id){const w=await load(b),q=await load('q0');if(id!==run)return;w.loop=false;w.pause();q.pause();q.loop=true;await Promise.all([seek(w,0),seek(q,qt+.01)]);
+ if(!await until(v,at,id))return;await Promise.all([w.play(),q.play()]);if(!await until(w,.03,id))return;cut(b);if(await until(w,36/24,id))cut('q0')}
 // 聞く姿へ移る。今の顔にいちばん近く、まばたきの途中でない所から始める
 async function listen(id,first=500){if(cur==='q0')return;const v=await load('q0');if(id!==run)return;v.loop=true;
  if(cur&&V[cur]?.v){const f=face(cur),L=F[26],[m,x,y]=P[26];let best=1e9,at=0;for(let i=6;i<L.length-40;i+=4){if(i>64&&i<110)continue;let d=0;for(let j=0;j<36;j++)d+=Math.abs(L[i][j*2]*m+x-f[j][0])+Math.abs(L[i][j*2+1]*m+y-f[j][1]);if(d<best){best=d;at=i/24}}await seek(v,at)}
@@ -276,7 +277,7 @@ if('serviceWorker'in navigator){let yes=false;const ask=w=>{if(!navigator.servic
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})}
 
 (async()=>{$('n').textContent=$('nz').textContent='Ver.'+VER;if('caches'in self)svState();else $('sv').hidden=$('sv0').hidden=saved=true;
- try{F=await(await fetch('face.json?v=172')).json();M=mid(F[26][24].reduce((a,x,i)=>(i%2?a.at(-1).push(x*P[26][0]+P[26][2]):a.push([x*P[26][0]+P[26][1]]),a),[]));fetch('seam.json?v=172').then(r=>r.json()).then(z=>{Z=z}).catch(()=>{});const w=await load('q0');w.loop=true;await w.play().catch(()=>{});go('q0',0);
+ try{F=await(await fetch('face.json?v=173')).json();M=mid(F[26][24].reduce((a,x,i)=>(i%2?a.at(-1).push(x*P[26][0]+P[26][2]):a.push([x*P[26][0]+P[26][1]]),a),[]));fetch('seam.json?v=173').then(r=>r.json()).then(z=>{Z=z}).catch(()=>{});const w=await load('q0');w.loop=true;await w.play().catch(()=>{});go('q0',0);
   const a=[...new Set(['c'+T[TALK[HI][0]].c,'c2','c12','c13'])].slice(0,3);let n=0;await Promise.all(a.map(k=>load(k).then(()=>{$('ja').textContent=`準備しています… ${++n} / ${a.length}`})));
   $('ja').textContent='下の「はじめる」を押してください';$('main').disabled=$('sc').disabled=false}
  catch(e){if(step<0)$('ja').textContent='読みこめませんでした。電波のよい所で、開き直してください。'}})();
