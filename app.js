@@ -1,6 +1,6 @@
 {
 // 澪と英会話。会話の決まりは data.js。「返事を決める所」(follow・guess)と「顔と声を出す所」(say)は分けてある
-const VER='1.6.0',MEDIA='mio-media-1',AGAIN=8;
+const VER='1.6.1',MEDIA='mio-media-1',AGAIN=8;
 const Q={q0:0};
 // 動画番号。q0(聞く姿。切れ目のない約14秒)は 26番 として扱う
 const N=k=>k==='q0'?26:parseInt(k.slice(1));
@@ -159,7 +159,7 @@ function sure(text){const t=text.toLowerCase().replace(/[’‘]/g,"'").replace(
  if(r[1]==='slow')return{i:48,after:{line:step,rate:.8}};if(r[1]==='again')return{i:step};return{to:r[1]}}
 const SMALL=new Set("i i'm i'll i've you he she it it's its we they my your me the a an some any this that there to in on at of for with from and but so or is am are was were be been do did does don't have has had go went going like very really much a lot too not no yes well just today".split(' '));
 // 返答例に無い答え。話題は変えずに続きへ進む
-function guess(text){const w=words(text),t=flat(text).join(' ')+' | '+w.join(' '),neg=/\b(not|never|no)\b/.test(t),d=TALK[node][1],feel=()=>{const f=FEEL.find(([x])=>x.test(t));return !f?0:neg&&[2,99].includes(f[1])?4:f[1]};
+function guess(text){const w=words(text),t=flat(text).join(' ')+' | '+w.join(' '),neg=/\b(not|never|no)\b/.test(t),d=TALK[node][1],feel=()=>{const f=FEEL.find(([x])=>x.test(t));return !f?0:neg&&[2,99,104].includes(f[1])?4:f[1]};
  const want=(node==='pick'||/\b(talk|speak|chat|tell me) about\b/.test(t))&&WANT.find(([x])=>x.test(t));if(want)return goNode(want[1]);
  if(/\b(don't know|don't understand|japanese|forgot|let me think)\b/.test(t)&&!asked){asked=true;return say(42,1,false,undefined,{line:step,exs:ex})}
  if(/\b((how|what) about|and) you\b/.test(t)||/\b(do|are|did|can|have) you\b/.test(t)){const n=['day','hi','evening','morning'].includes(node)?'how':['food','music','movie','weekend'].includes(node)?'like':'';return n&&!visits[n]?goNode(n):goNode(d,53)}
@@ -256,7 +256,7 @@ if('serviceWorker'in navigator){let yes=false;const ask=w=>{if(!navigator.servic
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})}
 
 (async()=>{$('n').textContent=$('nz').textContent='Ver.'+VER;if('caches'in self)svState();else $('sv').hidden=$('sv0').hidden=saved=true;
- try{F=await(await fetch('face.json?v=160')).json();M=mid(F[26][24].reduce((a,x,i)=>(i%2?a.at(-1).push(x*P[26][0]+P[26][2]):a.push([x*P[26][0]+P[26][1]]),a),[]));fetch('seam.json?v=160').then(r=>r.json()).then(z=>{Z=z}).catch(()=>{});const w=await load('q0');w.loop=true;await w.play().catch(()=>{});go('q0',0);
+ try{F=await(await fetch('face.json?v=161')).json();M=mid(F[26][24].reduce((a,x,i)=>(i%2?a.at(-1).push(x*P[26][0]+P[26][2]):a.push([x*P[26][0]+P[26][1]]),a),[]));fetch('seam.json?v=161').then(r=>r.json()).then(z=>{Z=z}).catch(()=>{});const w=await load('q0');w.loop=true;await w.play().catch(()=>{});go('q0',0);
   const a=[...new Set(['c'+T[TALK[HI][0]].c,'c2','c12','c13'])].slice(0,3);let n=0;await Promise.all(a.map(k=>load(k).then(()=>{$('ja').textContent=`準備しています… ${++n} / ${a.length}`})));
   $('ja').textContent='下の「はじめる」を押してください';$('main').disabled=$('sc').disabled=false}
  catch(e){if(step<0)$('ja').textContent='読みこめませんでした。電波のよい所で、開き直してください。'}})();
