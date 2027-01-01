@@ -1,5 +1,5 @@
 // CORE は版ごとに入れかえる。動画と声(MEDIA)は大きいので、版が変わっても残す(中身を変えた時は、ファイル名を変える)
-const CORE="english-learning-v1.7.3",MEDIA="mio-media-1",FILES=["./","index.html","data.js?v=173","app.js?v=173","face.json?v=173","seam.json?v=173","manifest.webmanifest","icon-mio2-192.png","install-qr.svg?v=110"];
+const CORE="english-learning-v1.8.0",MEDIA="mio-media-1",FILES=["./","index.html","data.js?v=180","app.js?v=180","manifest.webmanifest","icon-mio2-192.png","install-qr.svg?v=110"];
 self.addEventListener("install",e=>e.waitUntil((async()=>{
   const c=await caches.open(CORE);await c.addAll(FILES.map(u=>new Request(u,{cache:"reload"})));
   // 前の作り(0.x)と、動かなかった 1.3.1 からの切りかえだけは、聞かずに入れかえる
@@ -7,8 +7,8 @@ self.addEventListener("install",e=>e.waitUntil((async()=>{
 })()));
 self.addEventListener("activate",e=>e.waitUntil((async()=>{
   for(const k of await caches.keys())if((k.startsWith("english-learning-")&&k!==CORE)||(k.startsWith("mio-media-")&&k!==MEDIA))await caches.delete(k);
-  // 1.5.0 までの大きい動画(c/)は消して、スマホの空きをもどす。今は縮めた動画(m/)を使う
-  const m=await caches.open(MEDIA);for(const r of await m.keys())if(/\/c\/[a-z0-9]+\.mp4$/.test(new URL(r.url).pathname))await m.delete(r);
+  // 前の作りの動画(c/ と、m/ の c番号・i番号・q0)は消して、スマホの空きをもどす
+  const m=await caches.open(MEDIA);for(const r of await m.keys())if(/\/c\/[a-z0-9]+\.mp4$|\/m\/([ci]\d+|q0)\.mp4$/.test(new URL(r.url).pathname))await m.delete(r);
   await self.clients.claim();
 })()));
 self.addEventListener("message",e=>{if(e.data&&e.data.type==="SKIP_WAITING")self.skipWaiting()});
