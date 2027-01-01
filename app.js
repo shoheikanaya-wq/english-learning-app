@@ -1,6 +1,6 @@
 {
 // 澪と英会話。会話の決まりは data.js。「返事を決める所」(follow・guess)と「顔と声を出す所」(say)は分けてある
-const VER='1.11.0',MEDIA='mio-media-1',AGAIN=8;
+const VER='1.12.0',MEDIA='mio-media-1',AGAIN=8;
 const $=i=>document.getElementById(i),V={};let step=-1,run=0;
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),limit=(p,ms,v)=>Promise.race([p,wait(ms).then(()=>{if(v===undefined)throw{code:'time'};return v})]);
 
@@ -116,11 +116,15 @@ function options(n){const x=TALK[n][2],v=visits[n]||0;if(n==='pick'){const c=e=>
 const lineOf=(n,r)=>n==='pick'&&(r===102||(visits[n]||0)%2===0)?103:TALK[n][0];
 // 食べ物の質問は、返答例ごとの 2〜3個(/ で区切る)から1つ選ぶ。聞いた質問と、同じ中身になる質問は出さない
 // 質問を5つ聞いたら「おすすめは?」で締める。gone: もう聞かない質問 fq: 聞いた数
-let gone=new Set,fq=0;const FQ=/^f(cook|where|when|who|shop|often|drink|make|rec)$/,PAIR={fcook:'fmake',fmake:'fcook',fwhere:'fshop',fshop:'fwhere'};
-function choose(n){const l=n.split('/');if(!FQ.test(l[0]))return n;let c=l.filter(x=>!gone.has(x));if(fq<3&&c.length>1)c=c.filter(x=>x!=='frec');
+// 音楽と映画の質問(MQ)も、聞いた物は出さない。MT: 音楽と映画の話の流れ。ここから外れたら、聞いた記録を消す
+let gone=new Set,fq=0;const FQ=/^f(cook|where|when|who|shop|often|drink|make|rec|kind|good)$/,PAIR={fcook:'fmake',fmake:'fcook',fwhere:'fshop',fshop:'fwhere',mvabout:'movtell',movtell:'mvabout'};
+const MQ=/^(muswhy|msinger|mustell|mvabout|movtell|movhow|movlike)$/,MT=/^(music|muswhy|msinger|singtell|mustell|movie|mvabout|movtell|movhow|movlike|movwhy|movmore|movoften)$/;
+function choose(n){const l=n.split('/');if(!FQ.test(l[0])){if(!l.some(x=>MQ.test(x)))return n;const m=l.filter(x=>!gone.has(x));return m.length?m[Math.random()*m.length|0]:'pick'}let c=l.filter(x=>!gone.has(x));if(fq<3&&c.length>1)c=c.filter(x=>x!=='frec');
  if(fq>=5||!c.length)return gone.has('frec')?'pick':'frec';return c[Math.random()*c.length|0]}
 function said(text){const t=text.toLowerCase().replace(/[’‘]/g,"'");for(const [re,ns] of SAID)if(re.test(t))for(const n of ns.split(' '))gone.add(n)}
-function goNode(n,r=0){n=choose(n);if(n==='food'||n==='foodwhy'){gone=new Set;fq=0}if(FQ.test(n)){gone.add(n);if(PAIR[n])gone.add(PAIR[n]);fq++}const i=lineOf(n,r),exs=options(n);if(r===lastR||[1,6,7].includes(i))r=0;lastR=r;if(node!==n)asked=false;node=n;visits[n]=(visits[n]||0)+1;return r?say(r,1,false,undefined,{line:i,exs}):say(i,1,false,exs)}
+function goNode(n,r=0){if(n==='music'||n==='movie'||!MT.test(node||''))for(const x of[...gone])if(MQ.test(x))gone.delete(x);
+ n=choose(n);if(n==='food'||n==='foodwhy'&&node!=='food'&&!FQ.test(node||'')){gone=new Set;fq=0}if(n==='foodwhy')gone.add('fgood');
+ if(FQ.test(n)||MQ.test(n)){gone.add(n);if(PAIR[n])gone.add(PAIR[n]);if(FQ.test(n))fq++}const i=lineOf(n,r),exs=options(n);if(r===lastR||[1,6,7].includes(i))r=0;lastR=r;if(node!==n)asked=false;node=n;visits[n]=(visits[n]||0)+1;return r?say(r,1,false,undefined,{line:i,exs}):say(i,1,false,exs)}
 const follow=x=>{const [r,n]=parse(x);return goNode(n,r)};
 function sure(text){const t=text.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z' ]/g,' ').replace(/\s+/g,' ').trim();if(t.split(' ').length>8)return;const r=SURE.find(([x])=>x.test(t));if(!r||step<0)return;
  if(r[1]==='slow')return{i:48,after:{line:step,rate:.8}};if(r[1]==='again')return{i:step};return{to:r[1]}}
@@ -134,6 +138,9 @@ function guess(text){const w=words(text),t=flat(text).join(' ')+' | '+w.join(' '
  // 仕事の話で「直す・保全」と言ったら、機械の話へ。バイクの種類を聞いた時に「持っていない」なら、次の話題へ
  if(node==='job'&&!neg&&/\b(fix\w*|repair\w*|maintain\w*|maintenance)\b/.test(t))return goNode('machine',98);
  if(node==='bike'&&/\b(don't|do not|no longer) (have|own|ride)\b/.test(text.toLowerCase().replace(/’/g,"'")))return goNode('pick');
+ // 音楽や歌手を聞いて「いいえ・いない」なら、その話は続けない
+ const no=text.toLowerCase().replace(/’/g,"'");
+ if(node==='msinger'&&/\b(no|none|nope|nobody|never|don't|not really)\b/.test(no)||node==='music'&&/^(no|none|nope|nothing|not really)\b/.test(no))return goNode('pick');
  // 家族の話: 亡くなった話には続きを聞かず、次の話題へ。「いない・会っていない」には「一緒に何をするの?」を聞かない
  if(['family','famsee','famdo','brotell'].includes(node)&&/\b(died|dead|passed away|lost)\b/.test(t))return goNode('pick',100);
  if((node==='family'||node==='famsee')&&/\b(no family|never|not see|not seen|not (very )?(often|much)|not live with|long time|rarely)\b/.test(t))return goNode(/\bno family\b/.test(t)?'pick':'home',102);
@@ -149,7 +156,7 @@ async function reply(text,e){text=text.trim().slice(0,400);if(!text)return;if(sc
  if(!e&&!again){let b=69;for(const x of ex){const c=compare(x[0],text).score;if(c>b&&alike(x[0],text)){b=c;hit=x}}}
  if(e||again||q&&!hit||!judge(text,hit?[hit]:undefined))close();
  mark();set('busy');$('you').textContent='あなた: '+text;$('en').textContent='';$('ja').textContent='';
- if(!again&&node&&(node==='foodwhy'||FQ.test(node)))said(text);
+ if(!again&&node&&(node==='foodwhy'||node==='music'||FQ.test(node)))said(text);
  if(e)await sample1(e);
  if(again)return q.after?say(q.i,1,false,undefined,{...q.after,exs:here}):say(step,1,false,here);
  if(hit&&node)return follow(hit[4]);
