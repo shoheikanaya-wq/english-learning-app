@@ -1,6 +1,6 @@
 {
 // 澪と英会話。会話の決まりは data.js。「返事を決める所」(follow・guess)と「顔と声を出す所」(say)は分けてある
-const VER='1.8.0',MEDIA='mio-media-1',AGAIN=8;
+const VER='1.8.1',MEDIA='mio-media-1',AGAIN=8;
 const $=i=>document.getElementById(i),V={};let step=-1,run=0;
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),limit=(p,ms,v)=>Promise.race([p,wait(ms).then(()=>{if(v===undefined)throw{code:'time'};return v})]);
 
@@ -67,7 +67,7 @@ function show(score,note,miss,fix,advice,foot){card=true;const [n,p]=$('gs').chi
  const g=$('gt'),bad=new Set(miss);g.textContent='';for(const w of (goal?.[0]||'').split(' ')){if(g.childNodes.length)g.append(' ');const m=flat(w).some(x=>bad.has(x));if(m){const k=document.createElement('mark');k.textContent=w;g.append(k)}else g.append(w)}
  put('gf','直すところ',fix);put('gp','発音のコツ',advice);$('gn').textContent=foot;$('gl').hidden=!goal;$('gr').hidden=!goal;$('g').scrollTop=0;$('chip').textContent=score==null?note:`${score}点 ${note} ›`;$('chip').disabled=score==null;if(drill)wantG=true;set(mode)}
 const tagged=(i,k)=>[...X[i][k],`e${i}_${k}`];
-function judge(text,only){const pick=(list,min)=>{let b=null;for(const e of list){const c=compare(e[0],text);if(c.score>=min&&(!b||c.score>b.c.score))b={e,c}}return b};
+function judge(text,only){const pick=(list,min)=>{let b=null;for(const e of list){if(!drill&&!alike(e[0],text))continue;const c=compare(e[0],text);if(c.score>=min&&(!b||c.score>b.c.score))b={e,c}}return b};
  const best=drill?pick([goal],0):pick(only||ex,65)||pick(X.flatMap((x,i)=>x.map((_,k)=>tagged(i,k))),85);if(!best)return false;
  goal=best.e;const {score,miss}=best.c,done={},m=miss.filter(([w])=>!done[w]&&(done[w]=1)).slice(0,2);
  show(score,praise(score),miss.map(x=>x[0]),m.map(([w,h])=>h?`「${w}」が「${h}」に聞こえました。`:`「${w}」が聞こえませんでした。`).join(' '),
@@ -125,12 +125,16 @@ function guess(text){const w=words(text),t=flat(text).join(' ')+' | '+w.join(' '
  if(/\b(don't know|don't understand|japanese|forgot|let me think)\b/.test(t)&&!asked){asked=true;return say(42,1,false,undefined,{line:step,exs:ex})}
  if(/\b((how|what) about|and) you\b/.test(t)||/\b(do|are|did|can|have) you\b/.test(t)){const n=['day','hi','evening','morning'].includes(node)?'how':['food','music','movie','weekend'].includes(node)?'like':'';return n&&!visits[n]?goNode(n):goNode(d,53)}
  if(['day','hi','how','evening','today','stay'].includes(node)){const a=ABOUT.find(([x])=>x.test(t));if(a)return goNode(a[1],feel())}
+ if(node==='like'){if(neg)return goNode('pick',102);const a=LIKE.find(([x])=>x.test(t));if(a)return goNode(a[1])}
  let best=0,to='';for(const e of TALK[node][2]){const s=words(e[0]);if(/\b(not|never|no|don't|haven't|wasn't)\b/.test(s.join(' '))!==neg)continue;const n=s.filter(x=>!SMALL.has(x)&&w.includes(x)).length;if(n>best){best=n;to=e[4]}}
  const f=feel();return to?follow(to):goNode(f===4&&TALK[d][0]===25?'pick':d,f)}
+// 形が似ているだけの文(I like movies と I like motorbikes)を同じとみなさない。大事な単語の6割以上と、「ない」の有無が合う時だけ
+const NO=/\b(not|never|no|don't|haven't|wasn't|can't|cannot|nothing|nobody)\b/;
+function alike(a,b){const A=words(a),B=words(b);if(NO.test(A.join(' '))!==NO.test(B.join(' ')))return false;const k=A.filter(x=>!SMALL.has(x));return !k.length||k.filter(x=>B.some(y=>near(x,y)>=.6)).length>=k.length*.6}
 // e: 押した返答例。話した時は無し
 async function reply(text,e){text=text.trim().slice(0,400);if(!text)return;if(scene)return sceneReply(text,e);
  const q=e?null:sure(text),here=ex,again=q&&!q.to;let hit=e;
- if(!e&&!again){let b=69;for(const x of ex){const c=compare(x[0],text).score;if(c>b){b=c;hit=x}}}
+ if(!e&&!again){let b=69;for(const x of ex){const c=compare(x[0],text).score;if(c>b&&alike(x[0],text)){b=c;hit=x}}}
  if(e||again||q&&!hit||!judge(text,hit?[hit]:undefined))close();
  mark();set('busy');$('you').textContent='あなた: '+text;$('en').textContent='';$('ja').textContent='';
  if(e)await sample1(e);
