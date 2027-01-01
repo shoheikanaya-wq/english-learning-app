@@ -1,71 +1,39 @@
 {
 // 澪と英会話。会話の決まりは data.js。「返事を決める所」(follow・guess)と「顔と声を出す所」(say)は分けてある
-const VER='1.7.3',MEDIA='mio-media-1',AGAIN=8;
-const Q={q0:0};
-// 中身を作り直した動画。名前を変えると、保存ずみのスマホにも新しい方が届く
-const REMADE={q0:'i920',c57:'i958'},file=k=>`m/${REMADE[k]||k}.mp4`;
-// 動画番号。q0(聞く姿。切れ目のない約14秒)は 26番 として扱う
-const N=k=>k==='q0'?26:parseInt(k.slice(1));
-const edge=(k,X,Y,g)=>{const e=E[N(k)],f=Y<620?1:Y>860?0:(860-Y)/240,n=Math.max(28,g-e+30),to=X<=e?X+g-e:X<e+n?g+(X-e)*(e+n-g)/n:X;return X+(to-X)*f};
-const $=i=>document.getElementById(i),V={};let F=null,Z={},step=-1,run=0;
+const VER='1.8.0',MEDIA='mio-media-1',AGAIN=8;
+const $=i=>document.getElementById(i),V={};let step=-1,run=0;
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),limit=(p,ms,v)=>Promise.race([p,wait(ms).then(()=>{if(v===undefined)throw{code:'time'};return v})]);
 
-// ---- 映像 ----  ふだんは動画をそのまま映す。切り替える一瞬だけ上に重ねた画面(canvas)に描き、
-// 目・鼻・口・輪郭の位置を合わせながら、今の顔を次の顔へ動かす
-const cv=$('k'),gl=cv.getContext('webgl',{alpha:false,antialias:false}),c2=gl?null:cv.getContext('2d');
-const GX=36,GY=44,NV=(GX+1)*(GY+1),pos=new Float32Array(NV*2),uv=new Float32Array(NV*2);let U,bp,bu,tex;
-if(gl){const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},g=gl.createProgram();
- gl.attachShader(g,sh(gl.VERTEX_SHADER,'attribute vec2 p,u;varying vec2 v;void main(){v=u;gl_Position=vec4(p.x/360.-1.,1.-p.y/640.,0.,1.);}'));
- gl.attachShader(g,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec2 v;uniform sampler2D t;uniform float o;void main(){gl_FragColor=vec4(texture2D(t,v).rgb,o);}'));
- gl.linkProgram(g);gl.useProgram(g);U=gl.getUniformLocation(g,'o');gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
- const ix=[];for(let y=0;y<GY;y++)for(let x=0;x<GX;x++){const i=y*(GX+1)+x;ix.push(i,i+1,i+GX+1,i+1,i+GX+2,i+GX+1)}
- gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(ix),gl.STATIC_DRAW);
- bp=gl.createBuffer();bu=gl.createBuffer();for(const [b,n] of [[bp,'p'],[bu,'u']]){const l=gl.getAttribLocation(g,n);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0)}
- tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);for(const [a,b] of [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,a,b)}
-// その瞬間の顔の点(画面の座標)
-function face(k){let t=V[k].v.currentTime;if(k[0]==='q')t+=Q[k]
- const L=F[N(k)],[m,x,y]=P[N(k)],f=Math.max(0,Math.min(L.length-1.001,t*24-.5)),i=f|0,r=f-i,o=[];for(let j=0;j<L[i].length;j+=2)o.push([(L[i][j]*(1-r)+L[i+1][j]*r)*m+x,(L[i][j+1]*(1-r)+L[i+1][j+1]*r)*m+y]);return o}
-// 顔Aを顔Bへ動かす向きと量を返す関数を作る
-function mover(A,B){const n=A.length;let ax=0,ay=0,bx=0,by=0;for(let i=0;i<n;i++){ax+=A[i][0]/n;ay+=A[i][1]/n;bx+=B[i][0]/n;by+=B[i][1]/n}
- let a=0,b=0,q=0;for(let i=0;i<n;i++){const x=A[i][0]-ax,y=A[i][1]-ay,u=B[i][0]-bx,w=B[i][1]-by;a+=x*u+y*w;b+=x*w-y*u;q+=x*x+y*y}a/=q;b/=q;
- const S=(x,y)=>[a*(x-ax)-b*(y-ay)+bx-x,b*(x-ax)+a*(y-ay)+by-y],R=A.map((p,i)=>{const d=S(...p);return [B[i][0]-p[0]-d[0],B[i][1]-p[1]-d[1]]});
- return (x,y)=>{const r=Math.hypot((x-ax)/250,(y-ay+45)/330);let w=r<.85?1:r>1.9?0:(1.9-r)/1.05;w=w*w*(3-2*w);const d=S(x,y);let sx=0,sy=0,sw=.35;
-  for(let i=0;i<n;i++){const u=x-A[i][0],v=y-A[i][1],q=u*u+v*v;if(q>9000)continue;const g=Math.exp(-q/1800);sx+=g*R[i][0];sy+=g*R[i][1];sw+=g}return [w*d[0]+sx/sw,w*d[1]+sy/sw]}}
-// 髪・耳・首・肩のずれ(seam.json)。顔を合わせたあとに残る分を、40pxごとの表で足す。M: 聞く姿の顔の真ん中
-const mid=p=>[p.reduce((s,q)=>s+q[0],0)/p.length,p.reduce((s,q)=>s+q[1],0)/p.length];let M=null;
-function rest(k){const z=Z[N(k)];if(!z||k==='q0')return null;const t=V[k]?.v?.currentTime||0,b=z.reduce((a,x)=>Math.abs(x[0]-t)<Math.abs(a[0]-t)?x:a);return b.g||(b.g=Int8Array.from(atob(b[1]),c=>c.charCodeAt(0)))}
-function look(g,x,y){x=Math.max(0,Math.min(17.999,x/40));y=Math.max(0,Math.min(27.999,y/40));const i=x|0,j=y|0,u=x-i,w=y-j,p=(j*19+i)*2,f=n=>((g[p+n]*(1-u)+g[p+2+n]*u)*(1-w)+(g[p+38+n]*(1-u)+g[p+40+n]*u)*w)/2;return[f(0),f(1)]}
-// A を B へ動かす時に足す量。mv で動いた先を、聞く姿の位置に直して表を引く
-function full(A,B,a,b){const mv=mover(A,B);if(!a&&!b)return mv;const m=mid(B),dx=M[0]-m[0],dy=M[1]-m[1];return(x,y)=>{const d=mv(x,y),X=x+d[0]+dx,Y=y+d[1]+dy;if(a){const r=look(a,X,Y);d[0]+=r[0];d[1]+=r[1]}if(b){const r=look(b,X,Y);d[0]-=r[0];d[1]-=r[1]}return d}}
-let ra=null,rb=null;
-function paint(k,o,mv,amt,g){const v=V[k].v,[m,tx,ty]=P[N(k)];if(v.readyState<2)return;
- if(c2){c2.globalAlpha=o;c2.drawImage(v,tx,ty,720*m,1280*m);return}
- for(let y=0,i=0;y<=GY;y++)for(let x=0;x<=GX;x++,i+=2){const Y=y/GY*1280*m+ty,X=edge(k,x/GX*720*m+tx,Y,g),d=mv(X,Y);pos[i]=X+d[0]*amt;pos[i+1]=Y+d[1]*amt;uv[i]=x/GX;uv[i+1]=y/GY}
- gl.bindBuffer(gl.ARRAY_BUFFER,bp);gl.bufferData(gl.ARRAY_BUFFER,pos,gl.DYNAMIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,bu);gl.bufferData(gl.ARRAY_BUFFER,uv,gl.DYNAMIC_DRAW);
- gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,v);gl.uniform1f(U,o);gl.drawElements(gl.TRIANGLES,GX*GY*6,gl.UNSIGNED_SHORT,0)}
-let cur=null,old=null,t0=0,dur=1;
-const smooth=t=>t*t*(3-2*t),face1=(k,on)=>{const v=V[k].v;v.style.zIndex=on?2:1;v.style.opacity=on?1:.01};
-function draw(now){if(!old)return;if(!V[old]?.v||!V[cur]?.v){old=null;return face1(cur,1)}const t=Math.max(0,Math.min(1,(now-t0)/dur)),s=smooth(t),A=face(old),B=face(cur),g=E[N(old)]*(1-s)+E[N(cur)]*s;
- const o=smooth(Math.max(0,Math.min(1,(t-.2)/.6)));paint(old,1,full(A,B,ra,rb),s,g);if(o)paint(cur,o,full(B,A,rb,ra),1-s,g);cv.style.transition='none';cv.style.opacity=1;
- if(t<1)return tick(draw);
- face1(old,0);face1(cur,1);if(old!==cur)V[old].v.pause();old=null;requestAnimationFrame(()=>{if(!old){cv.style.transition='opacity .1s';cv.style.opacity=0}})}
-function go(k,ms){if(k===cur)return;if(cur&&!V[cur]?.v)cur=null;if(old&&!V[old]?.v)old=null;if(!cur){cur=k;return face1(k,1)}const busy=old;if(old&&old!==k){V[old].v.pause();face1(old,0)}old=cur;cur=k;ra=rest(old);rb=rest(cur);t0=performance.now();dur=ms;if(!busy)tick(draw)}
+// ---- 映像 ----
+// 待ち姿(idle)は、HOLD の時刻で必ず「基準の姿」を通る。せりふの動画は、どれも基準の姿で始まり、話したあと待ち姿の途中へもどる所まで
+// 1本に作ってある(l番号)。すぐ次のせりふへ続く時用(r番号)は、基準の姿で終わる。j番号は日本語で話す動画
+// だから切りかえは、いつも2つの画面が同じ絵になっている時に行う。重ねたり、ずれを直したりはしない
+// CLIP: 動画の名前:[話し始め, 言い終わり, もどり始め, その時の待ち姿の時刻](秒)。作り方は道具の build.py
+let cur=null,homing=null;
+const face1=(k,on)=>{const v=V[k]?.v;if(v){v.style.zIndex=on?2:1;v.style.opacity=on?1:.01}};
+function cut(k){const o=cur;if(k===o)return;cur=k;face1(k,1);if(o)requestAnimationFrame(()=>{if(cur!==o){face1(o,0);V[o]?.v?.pause()}})}
+// 動画が t 秒まで進むのを待つ。3秒止まったままなら、あきらめて先へ進む
+const reach=(v,t,ok=()=>true)=>new Promise(end=>{let was=-1,at=performance.now();const f=()=>{if(!ok())return end(false);const n=performance.now();if(v.currentTime!==was){was=v.currentTime;at=n}else if(n-at>3000)return end(true);if(v.currentTime>=t||v.ended)return end(true);tick(f)};f()});
+// 言い終わったら、裏で待ち姿を同じ所から流し始め、同じ絵になった所で替わる
+function home(k){const v=V[k].v,[,e,o,q]=CLIP[k],w=V.idle.v;
+ const p=(async()=>{await reach(v,e);w.pause();w.loop=true;await seek(w,q+.01);await reach(v,o);await w.play().catch(()=>{});await reach(v,o+36/24);if(cur===k)cut('idle')})().finally(()=>{if(homing===p)homing=null});return homing=p}
+// 待ち姿が基準の姿を通るまで待つ
+const atBase=async()=>{const w=V.idle.v;if(w.paused)await w.play().catch(()=>{});for(const end=performance.now()+3000;performance.now()<end;await new Promise(r=>tick(r))){const t=w.currentTime;if(HOLD.some(h=>t>=h-.01&&t<h+.07))return}};
 
 // ---- 動画の読みこみ ----  話す動画を映す画面(video)は3つだけを使い回す
-const B={},POOL=[];let hold='';// hold: これから映す動画。横取りしない
-const blob=k=>{if(!B[k]){const old=Object.keys(B).filter(x=>x!=='q0'&&!V[x]);if(old.length>10)delete B[old[0]];
- B[k]=fetch(file(k)).then(r=>{if(!r.ok)throw Error(k);return r.blob()}).catch(e=>{delete B[k];throw e})}return B[k]};
-const load=k=>{if(V[k])return V[k].p;const h=V[k]={};return h.p=(async()=>{const b=await blob(k),q=k[0]==='q';let v;
- const s=q||POOL.length<3?null:POOL.find(s=>s.k!==cur&&s.k!==old&&s.k!==hold);
+const B={},POOL=[];let hold='',next='';// これから映す動画。横取りしない
+const blob=k=>{if(!B[k]){const old=Object.keys(B).filter(x=>x!=='idle'&&!V[x]);if(old.length>10)delete B[old[0]];
+ B[k]=fetch(`m/${k}.mp4`).then(r=>{if(!r.ok)throw Error(k);return r.blob()}).catch(e=>{delete B[k];throw e})}return B[k]};
+const load=k=>{if(V[k])return V[k].p;const h=V[k]={};return h.p=(async()=>{const b=await blob(k),q=k==='idle';let v;
+ const s=q||POOL.length<3?null:POOL.find(s=>s.k!==cur&&s.k!==hold&&s.k!==next);
  if(s){POOL.splice(POOL.indexOf(s),1);v=s.v;v.pause();delete V[s.k];URL.revokeObjectURL(v.src)}
  else{v=document.createElement('video');v.playsInline=true;v.preload='auto';v.muted=q;$('s').prepend(v)}
- if(!q)POOL.push({v,k});h.v=v;const [m,x,y]=P[N(k)];v.style.transform=`translate(${x/7.2}%,${y/12.8}%) scale(${m})`;v.src=URL.createObjectURL(b);
+ if(!q)POOL.push({v,k});h.v=v;v.src=URL.createObjectURL(b);
  await new Promise((ok,ng)=>{v.onloadeddata=ok;v.onerror=ng;v.load()});return v})().catch(e=>{if(V[k]===h)delete V[k];throw e})};
 const seek=(v,t)=>Math.abs(v.currentTime-t)<.03?Promise.resolve():new Promise(ok=>{const f=()=>{clearTimeout(q);v.removeEventListener('seeked',f);ok()},q=setTimeout(f,1500);v.addEventListener('seeked',f);v.currentTime=t});
 const tick=f=>{let d=0;const g=()=>{if(!d){d=1;f(performance.now())}};requestAnimationFrame(g);setTimeout(g,80)};
-const until=(v,t,id)=>new Promise(ok=>{let was=-1,at=performance.now();const f=()=>{if(id!==run)return ok(false);const n=performance.now();if(v.currentTime!==was){was=v.currentTime;at=n}else if(n-at>3000)return ok(true);if(v.currentTime>=t||v.ended)return ok(true);tick(f)};f()});
 // 返答例の次に出る動画を、1本ずつ先に取っておく
-let aheadId=0;async function ahead(){const me=++aheadId,ks=new Set;if(scene){const n=scene.s.turns[scene.k+1];if(n!==undefined)for(const i of turn(n).ids)ks.add('c'+T[i].c)}else for(const e of shown()){const [q,n]=parse(e[4]||'pick');if(TALK[n])for(const i of [q,lineOf(n,q)])if(i)ks.add('c'+T[i].c)}
+let aheadId=0;async function ahead(){const me=++aheadId,ks=new Set;if(scene){const n=scene.s.turns[scene.k+1];if(n!==undefined)for(const i of turn(n).ids)ks.add(name(i,n!==undefined&&turn(n).ids.length>1&&i===turn(n).ids[0]))}else for(const e of shown()){const [q,n]=parse(e[4]||'pick');if(TALK[n]){if(q)ks.add(name(q,1));ks.add(name(lineOf(n,q)))}}
  for(const k of ks){if(me!==aheadId)return;await blob(k).catch(()=>{})}}
 
 // ---- 声 ----  日本語訳(n番号)と返答例(e番号_番号)の読み上げ
@@ -117,51 +85,26 @@ function set(m){mode=m;const r=m==='ready',b=$('main');
  if(!r&&sheet!=='o')open('');else if(r&&wantG){wantG=wantX=false;open('g')}else if(r&&wantX&&ex.length){wantX=false;open('xs')}else if(r&&!sheet&&autoEx&&!typing&&ex.length)open('xs');
  $('chip').hidden=!card;b.disabled=m==='busy';b.className='b'+(m==='rec'?' rec':'');$('ml').textContent={start:'はじめる',busy:'…',ready:'押して話す',rec:'話し終わったら押す'}[m];
  $('bk').disabled=r?!hist.length:m!=='rec';$('exb').disabled=!r||!ex.length;$('ct').hidden=typing&&r;$('f').hidden=!typing||!r;
- for(const k of ['gl','gr','gx','again','slow','jp','kb','next','sy','sw'])$(k).disabled=!r;for(const q of $('x').querySelectorAll('button'))q.disabled=!r;
+ for(const k of ['gl','gr','gx','again','slow','jp','kb','next'])$(k).disabled=!r;for(const q of $('x').querySelectorAll('button'))q.disabled=!r;
  $('ax').textContent='返答例を最初から開く: '+(autoEx?'する':'しない');$('sv0').hidden=m!=='start'||saved;$('sc').disabled=!r&&m!=='start';$('sc').textContent=scene?`${scene.s.name} ${scene.k+1}/${scene.s.turns.length}`:'場面をえらぶ'}
 function close(){card=false;set(mode)}
 const hist=[],mark=()=>{if(now)hist.push({step,ex,node,lastR,you:$('you').textContent,scene:scene&&{...scene}});if(hist.length>40)hist.shift()};
 function goBack(){if(mode!=='ready'||!hist.length)return;const s=hist.pop();close();$('you').textContent=s.you;scene=s.scene;node=s.node;lastR=s.lastR;say(s.step,1,false,s.ex)}
 
 // ---- 顔と声を出す所 ----
-const calm=t=>CALM[`${t.c}_${t.e}`]??t.e+.3;
-// ---- つなぎ映像 ----  (試し。c57 のせりふ2つだけ)待ち姿(i920)は HOLD の時刻で必ず「基準の姿」を通る。
-// 基準の姿 → せりふ、せりふ → 基準の姿 の間は、前もって作った短い動画でつなぐ。切りかえは、同じ絵になっている時に行うので重ねない
-// もどりは約1.4秒かけて、止まらずに動いている待ち姿へ移る。c57 の明るさは待ち姿にそろえてある(i958)
-// LINK: 入りの動画、入りと一緒に流し始める時刻、もどりの動画、もどり始める時刻、その時の待ち姿の時刻
-const HOLD=[1.083,2.167,4.792,5.875,6.958,8.042,9.125,10.208,11.292,12.375],LINK={'57_3.05':['i921',18/24,'i922',76/24,145/24],'57_8.45':['i923',122/24,'i924',203/24,215/24]};
-let link=store('mio-link')==='1';const linkOf=t=>link&&LINK[`${t.c}_${t.e}`];
-function cut(k){const o=cur;if(k===o)return;old=null;cv.style.transition='none';cv.style.opacity=0;cur=k;face1(k,1);if(o&&V[o]?.v)requestAnimationFrame(()=>{if(cur!==o){face1(o,0);V[o].v.pause()}})}
-// 待ち姿が基準の姿を通るのを待って、つなぎ映像からせりふへ
-async function enter(v,k,[b,at],id,text){const w=await load(b);if(id!==run)return false;w.loop=false;w.pause();v.pause();await Promise.all([seek(w,0),seek(v,at+.01)]);const q=V.q0.v;
- for(const end=performance.now()+4000;;){if(id!==run)return false;const t=q.currentTime;if(HOLD.some(h=>t>=h-.01&&t<h+.07)||performance.now()>end)break;await new Promise(r=>tick(r))}
- cut(b);await Promise.all([w.play(),v.play()]);text();if(!await until(w,17/24,id))return false;cut(k);return true}
-// せりふのあと、つなぎ映像で基準の姿へもどり、待ち姿へ
-async function leave(v,[,,b,at,qt],id){const w=await load(b),q=await load('q0');if(id!==run)return;w.loop=false;w.pause();q.pause();q.loop=true;await Promise.all([seek(w,0),seek(q,qt+.01)]);
- if(!await until(v,at,id))return;await Promise.all([w.play(),q.play()]);if(!await until(w,.03,id))return;cut(b);if(await until(w,36/24,id))cut('q0')}
-// 聞く姿へ移る。今の顔にいちばん近く、まばたきの途中でない所から始める
-async function listen(id,first=500){if(cur==='q0')return;const v=await load('q0');if(id!==run)return;v.loop=true;
- if(cur&&V[cur]?.v){const f=face(cur),L=F[26],[m,x,y]=P[26];let best=1e9,at=0;for(let i=6;i<L.length-40;i+=4){if(i>64&&i<110)continue;let d=0;for(let j=0;j<36;j++)d+=Math.abs(L[i][j*2]*m+x-f[j][0])+Math.abs(L[i][j*2+1]*m+y-f[j][1]);if(d<best){best=d;at=i/24}}await seek(v,at)}
- await v.play();if(id!==run)return;go('q0',first)}
-// 話し始める前に、聞く姿がまばたきの途中なら、終わるまで少し待つ
-const blink=async id=>{for(let n=0;n<14&&cur==='q0'&&id===run;n++){const t=V.q0.v.currentTime;if(!(t>2.75&&t<3.6||t>3.75&&t<4.35))return;await wait(60)}};
-async function say(i,rate=1,jp=false,exs,after){if(after?.line>=0)blob('c'+T[after.line].c).catch(()=>{});hold='c'+(jp&&T[i].j||T[i]).c;drill=false;const id=++run,l=T[i],t=jp&&l.j||l,k='c'+t.c;if(exs?.length){ex=exs;page=0;examples()}else if(i!==step||!ex.length){const n=seen[i]=(seen[i]??-1)+1;ex=X[i].map((x,k)=>[...x,`e${i}_${k}`]);page=n%Math.ceil(ex.length/PER);examples()}step=i;now={en:l.en,ja:l.ja};hush();set('busy');
- try{const v=await limit(load(k),12000);if(id!==run)return;v.preservesPitch=true;v.muted=false;
- // 同じ動画を続けて使う時は、いったん聞く姿をはさむ
- if(cur===k){await listen(id,350);if(id!==run)return}
- while(old===k){await new Promise(r=>setTimeout(r,40));if(id!==run)return}
- const lk=linkOf(t),text=()=>{$('en').textContent=l.en;$('ja').textContent=l.ja};
- if(lk&&rate===1&&cur==='q0'&&!old){if(!await enter(v,k,lk,id,text))return}
- else{v.pause();await seek(v,t.a);await blink(id);if(id!==run)return;v.playbackRate=rate;await v.play();if(id!==run)return;go(k,450);text()}
- if(!await until(v,t.e,id))return;v.playbackRate=1;
- // 決まったせりふのあとに、続きの質問をする(動画の2つ目のせりふが出ないよう、先に聞く姿へ移る)
- if(after){const p=load('c'+T[after.line].c).catch(()=>{});
-  // 次の動画がまだ届かない時は、この動画の2つ目のせりふが出る前に、聞く姿へ移る
-  if(!await until(v,Math.min(calm(t),t.e+.7),id))return;if(await Promise.race([p.then(()=>0),wait(60).then(()=>1)])){const n=++run;listen(n).catch(()=>{});await limit(p,12000,0);if(n!==run)return}
-  return say(after.line,after.rate||1,false,after.exs)}
- typing=false;set('ready');ahead();
- if(lk)return await leave(v,lk,id);if(await until(v,calm(t),id))await listen(id)
- }catch(e){if(id===run){$('ja').textContent='うまく動きませんでした。「もう一度」を押してください。';set('ready')}}}
+const name=(i,quick,jp)=>jp&&CLIP['j'+i]?'j'+i:quick&&CLIP['r'+i]?'r'+i:'l'+i;
+async function say(i,rate=1,jp=false,exs,after){drill=false;const id=++run,ok=()=>id===run,l=T[i],k=name(i,after,jp),k2=after?name(after.line):'';hold=k;next=k2;if(k2)blob(k2).catch(()=>{});
+ if(exs?.length){ex=exs;page=0;examples()}else if(i!==step||!ex.length){const n=seen[i]=(seen[i]??-1)+1;ex=X[i].map((x,k)=>[...x,`e${i}_${k}`]);page=n%Math.ceil(ex.length/PER);examples()}step=i;now={en:l.en,ja:l.ja};hush();set('busy');
+ try{const [s,e]=CLIP[k],v=await limit(load(k),12000);if(homing)await homing;if(!ok())return;if(cur===k)cut('idle');
+ v.pause();v.loop=false;v.muted=false;v.preservesPitch=true;v.playbackRate=1;await seek(v,0);if(cur==='idle')await atBase();if(!ok())return;
+ await v.play();if(!ok())return;cut(k);$('en').textContent=l.en;$('ja').textContent=l.ja;
+ if(rate!==1){if(!await reach(v,s,ok))return;v.playbackRate=rate}
+ if(!await reach(v,e,ok))return;v.playbackRate=1;
+ // 決まったせりふのあとに、続きの質問をする。次の動画がまだ届かない時は、待ち姿にもどって待つ
+ if(after){const p=load(k2);p.catch(()=>{});if(k[0]==='r'){if(!await reach(v,v.duration-.05,ok))return;if(await Promise.race([p.then(()=>0),wait(60).then(()=>1)])){const w=V.idle.v;await seek(w,HOLD[5]+.01);await w.play().catch(()=>{});cut('idle')}}else await home(k);
+  if(ok())return say(after.line,after.rate||1,false,after.exs);return}
+ typing=false;home(k).catch(()=>{});set('ready');ahead()
+ }catch(e){if(ok()){$('ja').textContent='うまく動きませんでした。「もう一度」を押してください。';set('ready')}}}
 
 // ---- 返事を決める所 ----
 // ふだんの会話は、話題ごとの流れ(TALK)を順に進む。話題が終わったら、澪が「別の話をしよう」と言ってから、次の話題を選んでもらう
@@ -252,16 +195,13 @@ $('ax').onclick=()=>{autoEx=!autoEx;store('mio-ex',autoEx?'1':'0');$('ax').textC
 $('bk').onclick=()=>{if(mode==='rec'){drop();drill=false;return back(now.ja)}goBack()};
 $('again').onclick=()=>{wantX=true;say(step)};$('slow').onclick=()=>{wantX=true;say(step,.8)};
 $('jp').onclick=()=>{jaFor=now.en;line();if(T[step].j){wantX=true;say(step,1,true)}else speak('n'+step)};
-// 試し: 待ち姿を少し見せてから、同じ質問を、今までの切りかえ・新しいつなぎ で聞き比べる
-const tryIt=async on=>{if(mode!=='ready')return;link=on;store('mio-link',on?'1':'0');open('');close();scene=null;mark();$('you').textContent='';lastR=0;set('busy');const id=run;for(let n=0;n<60&&(cur!=='q0'||old);n++)await wait(100);await wait(1200);if(id===run)goNode('bikewhere')};
-$('sy').onclick=()=>tryIt(false);$('sw').onclick=()=>tryIt(true);
 $('qr').onclick=()=>{$('qi').hidden=!$('qi').hidden;if(!$('qi').hidden)$('qi').scrollIntoView({block:'nearest'})};
 
 // ---- 動画をスマホに保存する ----
-const FILES=[...new Set(['q0',...T.flatMap(t=>['c'+t.c,...(t.j?['c'+t.j.c]:[])])])].concat(Object.values(LINK).flatMap(l=>[l[0],l[2]])).map(file).concat(T.map((_,i)=>`v/n${i}.mp3`),X.flatMap((x,i)=>x.map((_,k)=>`e${i}_${k}`)).concat(S.flatMap(s=>s.turns.flatMap((n,i)=>(turn(n).x||[]).map((_,j)=>`${s.id}${i}_${j}`))),Object.values(TALK).flatMap(n=>n[2].map(e=>e[3]).filter(f=>f[0]==='g'))).map(f=>`v/${REDO[f]||f}.mp3`));
-const MB=1.75;let saved=false,saving=false;const svText=t=>{for(const b of [$('sv'),$('sv0')])b.textContent=t},abs=u=>new URL(u,location).href;
+const FILES=['idle',...Object.keys(CLIP)].map(k=>`m/${k}.mp4`).concat(T.map((_,i)=>`v/n${i}.mp3`),X.flatMap((x,i)=>x.map((_,k)=>`e${i}_${k}`)).concat(S.flatMap(s=>s.turns.flatMap((n,i)=>(turn(n).x||[]).map((_,j)=>`${s.id}${i}_${j}`))),Object.values(TALK).flatMap(n=>n[2].map(e=>e[3]).filter(f=>f[0]==='g'))).map(f=>`v/${REDO[f]||f}.mp3`));
+const MB=.86;let saved=false,saving=false;const svText=t=>{for(const b of [$('sv'),$('sv0')])b.textContent=t},abs=u=>new URL(u,location).href;
 const missing=async()=>{const c=await caches.open(MEDIA),h=new Set((await c.keys()).map(r=>r.url));return FILES.filter(u=>!h.has(abs(u)))};
-const svState=async()=>{let left=FILES;try{left=await missing()}catch{}saved=!left.length;const mb=Math.max(1,Math.round(left.reduce((s,u)=>s+(u[0]==='m'?MB:.014),0)));svText(saved?'動画は保存ずみです':left.length<FILES.length-60?`増えた分を保存する(約${mb}MB)`:'動画をスマホに保存する(約110MB)');$('sv').disabled=saved;if(mode==='start')$('sv0').hidden=saved};
+const svState=async()=>{let left=FILES;try{left=await missing()}catch{}saved=!left.length;const mb=Math.max(1,Math.round(left.reduce((s,u)=>s+(u[0]==='m'?MB:.014),0)));svText(saved?'動画は保存ずみです':left.length<FILES.length-60?`増えた分を保存する(約${mb}MB)`:'動画をスマホに保存する(約130MB)');$('sv').disabled=saved;if(mode==='start')$('sv0').hidden=saved};
 async function saveAll(){if(saving||saved)return;saving=true;$('sv').disabled=$('sv0').disabled=true;
  try{navigator.storage?.persist?.().catch(()=>{});const c=await caches.open(MEDIA),list=await missing(),w=u=>u[0]==='m'?30:.2,all=list.reduce((s,u)=>s+w(u),0);let n=0,bad=null;
   const show=()=>svText(`保存しています… ${Math.min(99,Math.floor(n/all*100))}%(画面を閉じないでください)`);show();
@@ -277,8 +217,8 @@ if('serviceWorker'in navigator){let yes=false;const ask=w=>{if(!navigator.servic
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})}
 
 (async()=>{$('n').textContent=$('nz').textContent='Ver.'+VER;if('caches'in self)svState();else $('sv').hidden=$('sv0').hidden=saved=true;
- try{F=await(await fetch('face.json?v=173')).json();M=mid(F[26][24].reduce((a,x,i)=>(i%2?a.at(-1).push(x*P[26][0]+P[26][2]):a.push([x*P[26][0]+P[26][1]]),a),[]));fetch('seam.json?v=173').then(r=>r.json()).then(z=>{Z=z}).catch(()=>{});const w=await load('q0');w.loop=true;await w.play().catch(()=>{});go('q0',0);
-  const a=[...new Set(['c'+T[TALK[HI][0]].c,'c2','c12','c13'])].slice(0,3);let n=0;await Promise.all(a.map(k=>load(k).then(()=>{$('ja').textContent=`準備しています… ${++n} / ${a.length}`})));
+ try{const w=await load('idle');w.loop=true;await w.play().catch(()=>{});cut('idle');
+  const a=[name(TALK[HI][0]),'r2','r12'];let n=0;await Promise.all(a.map(k=>load(k).then(()=>{$('ja').textContent=`準備しています… ${++n} / ${a.length}`})));
   $('ja').textContent='下の「はじめる」を押してください';$('main').disabled=$('sc').disabled=false}
  catch(e){if(step<0)$('ja').textContent='読みこめませんでした。電波のよい所で、開き直してください。'}})();
 }
