@@ -1,6 +1,6 @@
 {
 // 澪と英会話。会話の決まりは data.js。「返事を決める所」(follow・guess)と「顔と声を出す所」(say)は分けてある
-const VER='1.15.0',MEDIA='mio-media-1',AGAIN=8;
+const VER='1.16.0',MEDIA='mio-media-1',AGAIN=8;
 const $=i=>document.getElementById(i),V={};let step=-1,run=0;
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),limit=(p,ms,v)=>Promise.race([p,wait(ms).then(()=>{if(v===undefined)throw{code:'time'};return v})]);
 
@@ -109,8 +109,8 @@ async function say(i,rate=1,jp=false,exs,after){drill=false;const id=++run,ok=()
 // ---- 返事を決める所 ----
 // ふだんの会話は、話題ごとの流れ(TALK)を順に進む。話題が終わったら、澪が「別の話をしよう」と言ってから、次の話題を選んでもらう
 const parse=x=>{const i=x.indexOf('>');return i<0?[0,x]:[+x.slice(0,i),x.slice(i+1)]};
-// 返答例。同じ所に2回目に来たら、ちがう3つから見せる。話題を選ぶ時は、まだ話していない話題を先に出す
-function options(n){const x=TALK[n][2],v=visits[n]||0;if(n==='pick'){const c=e=>e[4].includes('>')?99:visits[e[4]]||0;return[...x].sort((a,b)=>c(a)-c(b))}const k=v*PER%x.length;return[...x.slice(k),...x.slice(0,k)]}
+// 返答例。同じ所に2回目に来たら、ちがう3つから見せる。話題を選ぶ時は、まだ話していない話題を先に、毎回ちがう順で出す(「またね」は最後)
+function options(n){const x=TALK[n][2],v=visits[n]||0;if(n==='pick'){const c=e=>{const k=parse(e[4])[1];return k==='bye'?1e9:(visits[k]||0)+(k==='like'&&visits.into||0)+Math.random()*.9};return x.map(e=>[c(e),e]).sort((a,b)=>a[0]-b[0]).map(e=>e[1])}const k=v*PER%x.length;return[...x.slice(k),...x.slice(0,k)]}
 // 流れの n へ進む。r は先に言う反応。同じ反応は続けず、「I see」などで始まるせりふの前にも付けない
 // 次の話題を聞くせりふは2つを交代で使う。「教えてくれてありがとう」(102)のあとは、いつも103
 const lineOf=(n,r)=>n==='pick'&&(r===102||(visits[n]||0)%2===0)?103:TALK[n][0];
@@ -118,21 +118,29 @@ const lineOf=(n,r)=>n==='pick'&&(r===102||(visits[n]||0)%2===0)?103:TALK[n][0];
 // 質問を5つ聞いたら「おすすめは?」で締める。gone: もう聞かない質問 fq: 聞いた数
 // 音楽と映画の質問(MQ)も、聞いた物は出さない。MT: 音楽と映画の話の流れ。ここから外れたら、聞いた記録を消す
 let gone=new Set,fq=0;const FQ=/^f(cook|where|when|who|shop|often|drink|make|rec|kind|good)$/,PAIR={fcook:'fmake',fmake:'fcook',fwhere:'fshop',fshop:'fwhere',mvabout:'movtell',movtell:'mvabout'};
-const MQ=/^(animewhat|animechar|animeplay|vidapp|vidlong|vidpost|oshiwhen|oshiwhy|oshigoods|muswhy|msinger|mustell|mvabout|movtell|movhow|movlike)$/,MT=/^(music|muswhy|msinger|singtell|mustell|movie|mvabout|movtell|movhow|movlike|movwhy|movmore|movoften|oshi|oshiwhen|oshiwhy|oshigoods|vid|vidapp|vidlong|vidpost|anime|animewhat|animechar|animeplay)$/;
+const MQ=/^(animewhat|animechar|animelike|animeplay|gamewhat|vidapp|vidlong|vidpost|oshiwhen|oshiwhy|oshigoods|muswhy|msinger|mustell|mvabout|movtell|movhow|movlike)$/,MT=/^(music|muswhy|msinger|singtell|mustell|movie|mvabout|movtell|movhow|movlike|movwhy|movmore|movoften|oshi|oshiwhen|oshiwhy|oshigoods|vid|vidapp|vidlong|vidpost|anime|animewhat|animechar|animelike|animeplay|gamewhat)$/;
 function choose(n){const l=n.split('/');if(!FQ.test(l[0])){if(!l.some(x=>MQ.test(x)))return n;const m=l.filter(x=>!gone.has(x));return m.length?m[Math.random()*m.length|0]:'pick'}let c=l.filter(x=>!gone.has(x));if(fq<3&&c.length>1)c=c.filter(x=>x!=='frec');
  if(fq>=5||!c.length)return gone.has('frec')?'pick':'frec';return c[Math.random()*c.length|0]}
 function said(text){const t=text.toLowerCase().replace(/[’‘]/g,"'");for(const [re,ns] of SAID)if(re.test(t))for(const n of ns.split(' '))gone.add(n)}
-function goNode(n,r=0){if(n==='music'||n==='movie'||n==='oshi'||n==='vid'||n==='anime'||!MT.test(node||''))for(const x of[...gone])if(MQ.test(x))gone.delete(x);
+// 趣味の話は「今は何にはまってるの?」(into)と「コーヒーと音楽が好き。あなたは?」(like)を交代で。澪の好きな物を聞かれた時は like
+let mine=false;
+function goNode(n,r=0){if(n==='like'&&node==='pick'&&!mine&&(visits.into||0)<=(visits.like||0))n='into';if(n==='music'||n==='movie'||n==='oshi'||n==='vid'||n==='anime'||!MT.test(node||''))for(const x of[...gone])if(MQ.test(x))gone.delete(x);
  n=choose(n);if(n==='food'||n==='foodwhy'&&node!=='food'&&!FQ.test(node||'')){gone=new Set;fq=0}if(n==='foodwhy')gone.add('fgood');
  if(FQ.test(n)||MQ.test(n)){gone.add(n);if(PAIR[n])gone.add(PAIR[n]);if(FQ.test(n))fq++}const i=lineOf(n,r),exs=options(n);if(r===lastR||[1,6,7].includes(i))r=0;lastR=r;if(node!==n)asked=false;node=n;visits[n]=(visits[n]||0)+1;return r?say(r,1,false,undefined,{line:i,exs}):say(i,1,false,exs)}
+// まだ話していない話題から1つ、くじ引きで選んで始める
+const another=()=>{mine=false;return follow(options('pick')[0][4])};
 const follow=x=>{const [r,n]=parse(x);return goNode(n,r)};
 function sure(text){const t=text.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z' ]/g,' ').replace(/\s+/g,' ').trim();if(t.split(' ').length>8)return;const r=SURE.find(([x])=>x.test(t));if(!r||step<0)return;
  if(r[1]==='slow')return{i:48,after:{line:step,rate:.8}};if(r[1]==='again')return{i:step};return{to:r[1]}}
 const SMALL=new Set("i i'm i'll i've you he she it it's its we they my your me the a an some any this that there to in on at of for with from and but so or is am are was were be been do did does don't have has had go went going like very really much a lot too not no yes well just today".split(' '));
+// 一致の数が同じ返答例は、くじ引きで選ぶ(いつも先頭の話題にならないように)
 // 返答例に無い答え。話題は変えずに続きへ進む
 function guess(text){const w=words(text),t=flat(text).join(' ')+' | '+w.join(' '),neg=/\b(not|never|no)\b/.test(t),d=TALK[node][1],feel=()=>{const f=FEEL.find(([x])=>x.test(t));return !f?0:neg&&[2,99,104].includes(f[1])?4:f[1]};
  const want=(node==='pick'||/\b(talk|speak|chat|tell me) about\b/.test(t))&&WANT.find(([x])=>x.test(t));if(want)return goNode(want[1]);
  if(/\b(don't know|don't understand|japanese|forgot|let me think)\b/.test(t)&&!asked){asked=true;return say(42,1,false,undefined,{line:step,exs:ex})}
+ // 話題が聞き取れなければ、まだ話していない話題から選ぶ
+ if(node==='pick'&&!/\b(do|are|did|can|have|about) you\b|\b(go|bye|leave)\b/.test(t))return another();
+ if(node==='into'&&/\b(about|and|do|are) you\b/.test(t))return goNode('like');
  if(/\b((how|what) about|and) you\b/.test(t)||/\b(do|are|did|can|have) you\b/.test(t)){const n=['day','hi','evening','morning'].includes(node)?'how':['food','music','movie','weekend'].includes(node)?'like':'';return n&&!visits[n]?goNode(n):goNode(d,53)}
  if(['day','hi','how','evening','today','stay'].includes(node)){const a=ABOUT.find(([x])=>x.test(t));if(a)return goNode(a[1],feel())}
  // 仕事の話で「直す・保全」と言ったら、機械の話へ。バイクの種類を聞いた時に「持っていない」なら、次の話題へ
@@ -143,32 +151,36 @@ function guess(text){const w=words(text),t=flat(text).join(' ')+' | '+w.join(' '
  if(node==='msinger'&&/\b(no|none|nope|nobody|never|don't|not really)\b/.test(no)||node==='music'&&/^(no|none|nope|nothing|not really)\b/.test(no))return goNode('pick');
  // 推しを聞いて「いない」なら、その話は続けない
  if(node==='oshi'&&!/\b(i (really )?(like|love)|i'm a (big )?fan of (a|an|the))\b/.test(no)&&(/^(no|none|nope|nothing|nobody|not really)\b/.test(no)||/\b(nobody|no one|no favorite|not (really )?a fan|(don't|do not) (really )?have (a |an |any )?(favorite|one|anyone))\b/.test(no)))return goNode('pick');
+ if(node==='animeplay'&&/\b(don't|do not|never) (really )?play\b(?!.*\b(much|anymore|often|alone|with)\b)/.test(no))return goNode('pick');
  // アニメ・ゲームに興味がないなら、その話は続けない
- if(node==='anime'&&!/\b(i (really )?(like|love|play|watch))\b/.test(no)&&(/^(no|none|nope|nothing|not really)\b/.test(no)||/\b(don't|do not|never) (really )?(like|play|watch)\b/.test(no)))return goNode('pick');
+ if((node==='anime'||node==='gamewhat')&&!/\b(i (really )?(like|love|play|watch))\b/.test(no)&&(/^(no|none|nope|nothing|not really)\b/.test(no)||/\b(don't|do not|never) (really )?(like|play|watch)\b/.test(no)))return goNode('pick');
  // 動画を「見ない」なら、その話は続けない
  if(node==='vid'&&!/\b(i (only |just |often )?(watch|like))\b/.test(no)&&(/^(no|none|nope|nothing|not (really|much|very much))\b/.test(no)||/\b(don't|do not|never) (really )?watch\b/.test(no)))return goNode('pick');
  // 家族の話: 亡くなった話には続きを聞かず、次の話題へ。「いない・会っていない」には「一緒に何をするの?」を聞かない
  if(['family','famsee','famdo','brotell'].includes(node)&&/\b(died|dead|passed away|lost)\b/.test(t))return goNode('pick',100);
  if((node==='family'||node==='famsee')&&/\b(no family|never|not see|not seen|not (very )?(often|much)|not live with|long time|rarely)\b/.test(t))return goNode(/\bno family\b/.test(t)?'pick':'home',102);
- if(node==='like'){if(neg)return goNode('pick',102);const a=LIKE.find(([x])=>x.test(t));if(a)return goNode(a[1])}
- let best=0,to='';for(const e of TALK[node][2]){const s=words(e[0]);if(/\b(not|never|no|don't|haven't|wasn't)\b/.test(s.join(' '))!==neg)continue;const n=s.filter(x=>!SMALL.has(x)&&w.includes(x)).length;if(n>best){best=n;to=e[4]}}
+ if(node==='like'||node==='into'){if(neg)return goNode('pick',102);const a=LIKE.find(([x])=>x.test(t));if(a)return goNode(a[1])}
+ let best=0,to='',same=0;for(const e of TALK[node][2]){const s=words(e[0]);if(/\b(not|never|no|don't|haven't|wasn't)\b/.test(s.join(' '))!==neg)continue;const n=s.filter(x=>!SMALL.has(x)&&w.includes(x)).length;if(n>best){best=n;to=e[4];same=1}else if(n&&n===best&&Math.random()*++same<1)to=e[4]}
  const f=feel();return to?follow(to):goNode(f===4&&TALK[d.split('/')[0]][0]===25?'pick':d,f)}
 // 形が似ているだけの文(I like movies と I like motorbikes)を同じとみなさない。大事な単語の6割以上と、「ない」の有無が合う時だけ
 const NO=/\b(not|never|no|don't|haven't|wasn't|can't|cannot|nothing|nobody)\b/;
 function alike(a,b){const A=words(a),B=words(b);if(NO.test(A.join(' '))!==NO.test(B.join(' ')))return false;const k=A.filter(x=>!SMALL.has(x));return !k.length||k.filter(x=>B.some(y=>near(x,y)>=.6)).length>=k.length*.6}
+// 話題えらびでの「ほかの話」「何でもいい」「あなたが決めて」
+const ANY=/\b(something (else|different|new)|anything|whatever|any topic|another topic|you (can )?(choose|decide|pick)|up to you|your choice)\b/i;
 // e: 押した返答例。話した時は無し
 async function reply(text,e){text=text.trim().slice(0,400);if(!text)return;if(scene)return sceneReply(text,e);
- const q=e?null:sure(text),here=ex,again=q&&!q.to;let hit=e;
- if(!e&&!again){let b=69;for(const x of ex){const c=compare(x[0],text).score;if(c>b&&alike(x[0],text)){b=c;hit=x}}}
- if(e||again||q&&!hit||!judge(text,hit?[hit]:undefined))close();
+ mine=!e&&/\byou\b/i.test(text);const q=e?null:sure(text),here=ex,again=q&&!q.to,any=!e&&!again&&node==='pick'&&ANY.test(text)&&!WANT.some(([x])=>x.test(text.toLowerCase()));let hit=e;
+ if(!e&&!again&&!any){let b=69;for(const x of ex){const c=compare(x[0],text).score;if(c>b&&alike(x[0],text)){b=c;hit=x}}}
+ if(e||again||any||q&&!hit||!judge(text,hit?[hit]:undefined))close();
  mark();set('busy');$('you').textContent='あなた: '+text;$('en').textContent='';$('ja').textContent='';
  if(!again&&node&&(node==='foodwhy'||node==='music'||FQ.test(node)))said(text);
  if(e)await sample1(e);
  if(again)return q.after?say(q.i,1,false,undefined,{...q.after,exs:here}):say(step,1,false,here);
+ if(any)return another();
  if(hit&&node)return follow(hit[4]);
- if(q?.to){if(q.to==='52>')return say(52,1,false,undefined,{line:node?step:TALK.pick[0],exs:node?here:(node='pick',options('pick'))});return parse(q.to)[1]!==node?follow(q.to):goNode(TALK[node][1])}
+ if(q?.to){if(q.to==='52>')return say(52,1,false,undefined,{line:node?step:TALK.pick[0],exs:node?here:(node='pick',options('pick'))});return parse(q.to)[1]!==node?follow(q.to):node==='pick'?another():goNode(TALK[node][1])}
  return node?guess(text):goNode('pick')}
-const forward=()=>scene?nextTurn():goNode(node==='pick'?options('pick')[0][4]:'pick');
+const forward=()=>scene?nextTurn():node==='pick'?another():goNode('pick');
 
 // ---- 場面 ----  決まった順番で進む会話。scene: s=場面 k=何番目 miss=聞き返した回数
 const turn=n=>{const [q,x]=Array.isArray(n)?n:[n],ids=q.split('>').map(Number);return{ids,x}};
